@@ -103,7 +103,9 @@ hr_ai_screener/
 
 ## 数据说明
 
-本项目中的所有简历样本（`resumes/`、`sample_resume.txt`、`weak_resume.txt`）及岗位描述（`sample_jd.txt`）均为 AI 生成的虚构数据，公司、姓名、学校、联系方式等信息均为占位内容，不含任何真实个人信息。
+本项目中的所有简历样本（`resumes/`、`sample_resume.txt`、`sample_resume.pdf`、`weak_resume.txt`）及岗位描述（`sample_jd.txt`）均为 AI 生成的虚构数据，公司、姓名、学校、联系方式等信息均为占位内容，不含任何真实个人信息。
+
+**格式说明**：简历文件支持 `.txt` 与 `.pdf` 两种格式；其中 PDF 仅支持文字版（可直接选中复制文字），扫描件 / 图片版 PDF 暂不支持 OCR 识别。
 
 ## 许可证
 

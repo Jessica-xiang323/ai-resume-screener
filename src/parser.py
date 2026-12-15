@@ -9,9 +9,12 @@
     python src/parser.py
 """
 
+import io
 import json
 import sys
 from pathlib import Path
+
+from pypdf import PdfReader
 
 from llm import chat_json
 
@@ -44,6 +47,38 @@ SYSTEM_PROMPT = """你是一名资深 HR，负责从候选人简历文本中提�
   "highlights": ["候选人亮点，3-5 条，从简历事实中总结；信息不足以提炼时给 []"],
   "risks": ["风险点，如频繁跳槽、明显空窗期、经验与岗位不匹配等；没有风险则给 []"]
 }"""
+
+
+def read_resume_text(source) -> str:
+    """按扩展名读取简历文本，支持 .txt 与 .pdf（仅文字版 PDF，不支持扫描件 OCR）。
+
+    Args:
+        source: 简历文件路径（str / Path），或带 read() 与 name 属性的
+            文件对象（如 Streamlit 的 UploadedFile）。
+
+    Returns:
+        str: 简历全文文本。
+
+    Raises:
+        ValueError: 不支持的文件格式。
+    """
+    if hasattr(source, "read"):
+        data = source.read()
+        if isinstance(data, str):
+            return data
+        name = getattr(source, "name", "") or ""
+    else:
+        path = Path(source)
+        data = path.read_bytes()
+        name = path.name
+
+    suffix = Path(name).suffix.lower()
+    if suffix == ".txt":
+        return data.decode("utf-8")
+    if suffix == ".pdf":
+        reader = PdfReader(io.BytesIO(data))
+        return "\n".join(page.extract_text() or "" for page in reader.pages)
+    raise ValueError(f"不支持的简历格式: {name}（仅支持 .txt / .pdf）")
 
 
 def parse_resume(resume_text: str) -> dict:

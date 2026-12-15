@@ -15,7 +15,8 @@ venv/
 .idea/
 .vscode/
 
-# 数据文件（简历等敏感数据不入库）
+# 数据文件（简历等敏感数据不入库；sample_resume.pdf 为虚构示例，例外放行）
 data/
 *.pdf
 *.docx
+!sample_resume.pdf

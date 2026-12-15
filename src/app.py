@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from interviewer import generate_questions  # noqa: E402
 from matcher import match, parse_jd  # noqa: E402
-from parser import parse_resume  # noqa: E402
+from parser import parse_resume, read_resume_text  # noqa: E402
 
 # 每份候选人之间的间隔（秒），避免限流
 SLEEP_INTERVAL = 1
@@ -149,7 +149,14 @@ tab_single, tab_batch = st.tabs(["单个筛选", "批量筛选"])
 
 # ---------- 单个筛选 ----------
 with tab_single:
-    resume_text = st.text_area("粘贴候选人简历文本", height=260, placeholder="把简历内容粘贴到这里 ...")
+    uploaded_resume = st.file_uploader("上传简历文件（txt / pdf）", type=["txt", "pdf"])
+    resume_text = st.text_area("或粘贴候选人简历文本", height=260, placeholder="把简历内容粘贴到这里 ...")
+    if uploaded_resume is not None:
+        try:
+            resume_text = read_resume_text(uploaded_resume)
+            st.caption(f"已读取: {uploaded_resume.name}（提取文本 {len(resume_text)} 字）")
+        except Exception as e:
+            st.error(f"读取文件失败：{e}")
 
     if st.button("开始分析", type="primary", disabled=not (jd_text.strip() and resume_text.strip())):
         try:
@@ -193,7 +200,7 @@ with tab_single:
 
 # ---------- 批量筛选 ----------
 with tab_batch:
-    files = st.file_uploader("上传多个简历 txt 文件", type=["txt"], accept_multiple_files=True)
+    files = st.file_uploader("上传多个简历文件（txt / pdf）", type=["txt", "pdf"], accept_multiple_files=True)
     run_batch = st.button("批量处理", type="primary", disabled=not (jd_text.strip() and files))
 
     if run_batch and files:
@@ -205,7 +212,7 @@ with tab_batch:
         for i, f in enumerate(files):
             status.write(f"正在处理 {f.name}（{i + 1}/{len(files)}）...")
             try:
-                resume_text = f.read().decode("utf-8")
+                resume_text = read_resume_text(f)
                 resume_key = _hash(resume_text)
                 resume = get_resume(resume_text)
                 m = get_match(jd, _hash(jd_text), resume, resume_key)

@@ -19,7 +19,7 @@ import pandas as pd
 
 from interviewer import generate_questions
 from matcher import match, parse_jd
-from parser import parse_resume
+from parser import parse_resume, read_resume_text
 
 # 每份候选人之间的间隔（秒），避免触发限流
 SLEEP_INTERVAL = 1
@@ -38,9 +38,12 @@ def process_folder(jd_text: str, folder_path: str) -> pd.DataFrame:
             按分数降序排列。
     """
     folder = Path(folder_path)
-    resume_files = sorted(folder.glob("*.txt"))
+    resume_files = sorted(
+        p for p in folder.iterdir()
+        if p.suffix.lower() in (".txt", ".pdf") and p.is_file()
+    )
     if not resume_files:
-        raise FileNotFoundError(f"目录中没有 .txt 简历: {folder}")
+        raise FileNotFoundError(f"目录中没有 .txt / .pdf 简历: {folder}")
 
     jd = parse_jd(jd_text)
     rows: list[dict] = []
@@ -50,7 +53,7 @@ def process_folder(jd_text: str, folder_path: str) -> pd.DataFrame:
     for i, file in enumerate(resume_files):
         print(f"[{i + 1}/{len(resume_files)}] 处理 {file.name} ...")
         try:
-            resume_text = file.read_text(encoding="utf-8")
+            resume_text = read_resume_text(file)
             resume = parse_resume(resume_text)
             match_result = match(jd, resume)
             questions = generate_questions(jd, resume, match_result)
