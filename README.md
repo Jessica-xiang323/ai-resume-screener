@@ -97,8 +97,14 @@ hr_ai_screener/
 
 ## 功能截图
 
-> **待补充**
->
-> - 单个筛选界面截图
-> - 批量筛选与结果导出截图
-> - 匹配分数展示效果截图
+![整体界面](images/overview.png)
+![单个筛选结果页](images/single_screening.png)
+![批量处理结果页](images/batch_screening.png)
+
+## 数据说明
+
+本项目中的所有简历样本（`resumes/`、`sample_resume.txt`、`weak_resume.txt`）及岗位描述（`sample_jd.txt`）均为 AI 生成的虚构数据，公司、姓名、学校、联系方式等信息均为占位内容，不含任何真实个人信息。
+
+## 许可证
+
+本项目基于 [MIT License](LICENSE) 开源。
