@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCommandPalette } from "../context/CommandPaletteContext";
-import { toast } from "../ui";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
 import {
-  IconCheck,
+  IconBriefcase,
+  IconCheckCircle,
   IconHome,
+  IconImport,
+  IconList,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -30,71 +32,77 @@ export function CommandPalette() {
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const commands = useMemo<CommandItem[]>(
-    () => [
+  const commands = useMemo<CommandItem[]>(() => {
+    const go = (to: string) => {
+      navigate(to);
+      close();
+    };
+    return [
       {
         id: "home",
         label: "工作台",
-        hint: "总览与快捷入口",
+        hint: "总览、待审核与岗位进度",
         icon: <IconHome size={16} />,
-        action: () => {
-          navigate("/");
-          close();
-        },
+        action: () => go("/"),
+      },
+      {
+        id: "import",
+        label: "简历导入",
+        hint: "上传或粘贴简历、查看解析结果",
+        icon: <IconImport size={16} />,
+        action: () => go("/import"),
+      },
+      {
+        id: "jobs",
+        label: "岗位需求",
+        hint: "维护 JD、结构化要求与岗位知识库",
+        icon: <IconBriefcase size={16} />,
+        action: () => go("/jobs"),
+      },
+      {
+        id: "new-job",
+        label: "新建岗位需求",
+        hint: "打开新建岗位表单",
+        icon: <IconPlus size={16} />,
+        action: () => go("/jobs?new=1"),
+      },
+      {
+        id: "runs",
+        label: "筛选任务",
+        hint: "运行筛选并查看评估明细",
+        icon: <IconList size={16} />,
+        action: () => go("/runs"),
       },
       {
         id: "candidates",
         label: "候选人",
-        hint: "浏览候选池、筛选与画像标签",
+        hint: "浏览候选池、画像标签与评估证据",
         icon: <IconUsers size={16} />,
-        action: () => {
-          navigate("/candidates");
-          close();
-        },
+        action: () => go("/candidates"),
+      },
+      {
+        id: "review",
+        label: "审核队列",
+        hint: "人工确认待审核评估并同步飞书",
+        icon: <IconCheckCircle size={16} />,
+        action: () => go("/review"),
       },
       {
         id: "settings",
         label: "设置",
-        hint: "硬筛规则、软筛权重、标签体系、外部集成",
+        hint: "版本化筛选规则、模型与飞书连接器",
         icon: <IconSettings size={16} />,
-        action: () => {
-          navigate("/settings");
-          close();
-        },
+        action: () => go("/settings"),
       },
       {
         id: "components",
         label: "组件规范",
         hint: "Apple HIG 自研组件展示",
         icon: <IconSpark size={16} />,
-        action: () => {
-          navigate("/components");
-          close();
-        },
+        action: () => go("/components"),
       },
-      {
-        id: "review",
-        label: "快速审核",
-        hint: "查看待审核候选人",
-        icon: <IconCheck size={16} />,
-        action: () => {
-          close();
-          toast.info("审核队列将在接入后端后开放");
-        },
-      },
-      {
-        id: "new-job",
-        label: "新建岗位需求",
-        hint: "界面骨架阶段占位",
-        icon: <IconPlus size={16} />,
-        action: () => {
-          close();
-          toast.info("岗位创建将在后续版本接入");
-        },
-      },
-    ],
-    [navigate, close],
-  );
+    ];
+  }, [navigate, close]);
 
   const normalized = query.trim().toLowerCase();
   const filtered = useMemo(
@@ -172,7 +180,7 @@ export function CommandPalette() {
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索页面、候选人或命令…"
+            placeholder="搜索页面或命令…"
             aria-label="搜索命令"
           />
           <kbd>esc</kbd>

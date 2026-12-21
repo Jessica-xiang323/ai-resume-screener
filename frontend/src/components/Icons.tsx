@@ -182,3 +182,43 @@ export function IconX(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function IconImport(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M12 3v12" />
+      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+    </BaseIcon>
+  );
+}
+
+export function IconBriefcase(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3" y="7" width="18" height="13" rx="2" />
+      <path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+      <path d="M3 12h18" />
+    </BaseIcon>
+  );
+}
+
+export function IconList(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="4.5" cy="6" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4.5" cy="12" r="1" fill="currentColor" stroke="none" />
+      <circle cx="4.5" cy="18" r="1" fill="currentColor" stroke="none" />
+    </BaseIcon>
+  );
+}
+
+export function IconCheckCircle(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8 12.2 2.6 2.6L16 9.4" />
+    </BaseIcon>
+  );
+}

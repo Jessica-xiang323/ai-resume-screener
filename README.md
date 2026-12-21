@@ -11,12 +11,13 @@
 - **审核与人才池**：AI 只给建议；通过 / 淘汰 / 加入人才池必须人工确认，审核动作留痕
 - **飞书连接器**：官方 `lark-cli` 弹窗授权、自动创建多维表格（初筛通过跟进 / 人才池）、审核确认后幂等同步
 - **ATS 占位**：Moka / 北森 / 公司人才库仅预留适配器骨架与界面占位
+- **完整前端工作台**：自研 Apple HIG 组件，工作台 / 简历导入 / 岗位需求 / 筛选任务 / 候选人 / 审核队列 / 设置 7 个工作区全部接入真实后端 API（不再使用 mock 或 localStorage 存配置）
 
 ## 目录结构
 
 ```text
 ├── backend/          # FastAPI + SQLAlchemy + OpenAI SDK 兼容接口
-├── frontend/         # Vite + React 19 + 自研 Apple HIG 组件 + HashRouter（GitHub Pages 兼容）
+├── frontend/         # Vite + React 19 + 自研 Apple HIG 组件 + HashRouter + 后端 API 客户端
 ├── docs/             # 开发说明、前端重构说明、参考项目与架构评审
 ├── logo.png          # 品牌 Logo
 ├── .env.example      # 环境变量模板
@@ -35,17 +36,19 @@ cp ../.env.example ../.env   # 填入 ZHIPU_API_KEY 等
 # 前端
 cd frontend
 npm install
-npm run dev                  # Vite 开发服务器
+npm run dev                  # http://localhost:5173，默认访问 http://localhost:8000
+# 后端不在 8000 端口时：VITE_API_BASE_URL=http://localhost:8001 npm run dev
 npm run build                # 输出 dist/，可部署 GitHub Pages
 ```
 
 - 后端测试：`cd backend && .venv/bin/python -m pytest`
 - 前端类型检查：`cd frontend && npm run typecheck`
+- 本地开发 CORS：后端允许 `settings.cors_origins` 与任意 `localhost / 127.0.0.1` 端口。
 
 ## 文档
 
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — 架构、API、功能映射、验证记录与已知限制
-- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — 前端重构（自研 Apple HIG 组件 + HashRouter + RHF/Zod）
+- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — 前端设计、路由、API 接入与配置校验说明
 - [`docs/REFERENCE_PROJECTS.md`](docs/REFERENCE_PROJECTS.md) — 已核实参考项目与 CDN 图标资源
 - [`docs/VTABLE_EVALUATION.md`](docs/VTABLE_EVALUATION.md) — 候选人表格性能方案评估
 - [`docs/ARCHITECTURE_REVIEW.md`](docs/ARCHITECTURE_REVIEW.md) — 后端工作流类型与有向图编排评审

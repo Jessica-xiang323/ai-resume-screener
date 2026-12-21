@@ -24,6 +24,7 @@ export function NumberField({
   return (
     <input
       id={id}
+      name={ariaLabel ?? id ?? "number-field"}
       type="number"
       className={`ui-number-input${className ? ` ${className}` : ""}`}
       value={Number.isFinite(value) ? value : 0}

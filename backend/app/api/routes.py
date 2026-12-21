@@ -475,6 +475,7 @@ def add_knowledge(
         "job_id": asset.job_id,
         "kind": asset.kind,
         "title": asset.title,
+        "content": asset.content,
         "version": asset.version,
         "created_at": _iso(asset.created_at),
     }

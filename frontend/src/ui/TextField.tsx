@@ -20,6 +20,13 @@ export function TextField({
   ...rest
 }: TextFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const fieldName =
+    rest.name ??
+    (typeof rest["aria-label"] === "string"
+      ? rest["aria-label"]
+      : typeof placeholder === "string" && placeholder
+        ? placeholder
+        : "text-field");
 
   return (
     <div className={`ui-field${className ? ` ${className}` : ""}`}>
@@ -31,6 +38,7 @@ export function TextField({
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
         {...rest}
+        name={fieldName}
       />
       {showClear && value && (
         <button
@@ -56,12 +64,21 @@ interface TextAreaProps
 }
 
 export function TextArea({ value, onChange, className = "", ...rest }: TextAreaProps) {
+  const fieldName =
+    rest.name ??
+    (typeof rest["aria-label"] === "string"
+      ? rest["aria-label"]
+      : typeof rest.placeholder === "string" && rest.placeholder
+        ? rest.placeholder
+        : "text-area");
+
   return (
     <textarea
       className={`ui-textarea${className ? ` ${className}` : ""}`}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       {...rest}
+      name={fieldName}
     />
   );
 }

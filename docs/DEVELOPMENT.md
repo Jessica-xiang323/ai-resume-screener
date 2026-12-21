@@ -3,8 +3,8 @@
 ## 架构总览
 
 - `backend/`：FastAPI + SQLAlchemy + SQLite（可通过 `DATABASE_URL` 切换 Postgres）+ OpenAI SDK 兼容接口。
-- `frontend/`：Next.js（App Router）+ React + TypeScript + Tailwind CSS + Arco Design（字节跳动设计体系）。
-- `docs/`：开发说明、前端重构说明、参考项目与架构评审；旧 Next.js 前端与旧 Streamlit 根目录文件已清理。
+- `frontend/`：Vite 6 + React 19 + TypeScript + 自研 Apple HIG 组件 + HashRouter + GSAP；7 个工作区全部接入真实后端 API，详见 [`FRONTEND_REDESIGN.md`](./FRONTEND_REDESIGN.md)。
+- `docs/`：开发说明、前端说明、参考项目与架构评审；旧 Next.js / Semi / Streamlit / mock 代码已清理。
 
 ## 本地启动
 
@@ -15,16 +15,18 @@ cd backend
 
 # 前端
 cd frontend
+npm install
 npm run dev
-# 默认访问 http://localhost:3000，API 地址默认 http://localhost:8000
-# 可通过 NEXT_PUBLIC_API_BASE_URL 指定后端地址
+# 访问 http://localhost:5173，API 地址默认 http://localhost:8000
+# 后端不在 8000 端口时：VITE_API_BASE_URL=http://localhost:8001 npm run dev
+# 后端已允许 localhost / 127.0.0.1 任意端口的本地开发 CORS
 ```
 
 ## 测试与校验
 
 ```bash
 cd backend && .venv/bin/python -m pytest
-cd frontend && npm run lint && npm run build
+cd frontend && npm run typecheck && npm run build
 ```
 
 ## 已实现功能（按蓝图 Phase 1–7）
@@ -68,7 +70,19 @@ cd frontend && npm run lint && npm run build
 
 见 [`REFERENCE_PROJECTS.md`](./REFERENCE_PROJECTS.md)。
 
-## 验证记录（2026-12-20）
+## 验证记录（2026-12-21，完整产品前端接入）
+
+- 前端：`npm run typecheck` 通过；`npm run build` 通过（CSS 41.46 kB / gzip 8.02 kB，JS 485.86 kB / gzip 156.31 kB）。
+- 已接入真实 API 的页面：工作台、简历导入、岗位需求、筛选任务、候选人、审核队列、设置、组件规范；导航与 ⌘K 命令面板均指向真实路由。
+- 临时 SQLite（`/tmp/ai-resume-ui/test.db`）+ 临时后端 8001 + Vite 5174 真实浏览器验证：
+  - 8 个页面均正常渲染，无运行时错误；候选人详情抽屉展示评分/标签/硬筛/匹配维度/质量维度/面试追问/简历原文。
+  - 审核队列执行“加入人才池”成功：评估状态变为 `talent_pool`、生成 SyncOutbox 记录、队列自动清空并展示同步摘要。
+  - 设置页将 `match_threshold` 60 改为 61：保存草稿生成 v4 草稿；点击“保存并发布”后 published 更新为 v4（61），草稿清空；此前 temp DB 上也验证了 draft → publish → rollback。
+  - 临时环境未配置飞书连接器时，同步队列正确显示 pending 与中文错误提示；真实 dev DB 的飞书连接状态、多维表格 meta 与连接器列表均正常返回。
+- 飞书真实连接（沿用 2026-12-20 验证）：`lark-cli 1.0.94` 已安装并登录，Bitable「AI 简历初筛」`L3YObxYm6a6jXZsno9LcndJdnAf`，两张目标表 `tblPXHAoPzlvlAjB` / `tblQd6YEUypZPg9Q`。
+- 未执行真实外部 LLM 调用（仓库仍无 `.env` key）；粘贴/上传解析在无 key 时返回清晰错误，UI toast/失败状态可见。
+
+## 历史验证记录（2026-12-20）
 
 - 后端：`pytest` **31 passed**（含真实本地 HTTP OpenAI SDK 链路、重复审核 outbox 复用、配置校验、后台上传任务、快速退出 CLI 采集等测试）；uvicorn 实测健康检查/配置/看板/飞书状态返回 200。
 - 前端：`npm run lint` 通过（0 错误 0 警告）；`npm run build` 通过（8 条页面路由 + icon）；改版后 dev server 首页返回 200 且包含新版 Hero 文案与「AI 初筛工作台」。
