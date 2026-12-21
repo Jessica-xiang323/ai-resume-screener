@@ -391,6 +391,10 @@ def test_api_config_and_connectors(db) -> None:
     assert plugins["feishu"]["icon"] == "https://www.feishu.cn/favicon.ico"
     assert plugins["feishu"]["version"] == "1.0.0"
     assert plugins["feishu"]["stats"]["pending"] == 0
+    assert plugins["moka"]["icon"] == "https://www.mokahr.com/favicon.ico"
+    assert plugins["moka"]["primary_disabled"] is True
+    assert plugins["beisen"]["icon"] == "https://www.beisen.com/favicon.ico"
+    assert plugins["beisen"]["primary_disabled"] is True
     sync_resp = client.post("/api/plugins/feishu/actions/sync")
     assert sync_resp.status_code == 200
     assert sync_resp.json()["processed"] == 0

@@ -241,6 +241,15 @@ export function DashboardPage() {
                 const total = Number(stats.total ?? 0);
                 const passed = Number(stats.passed ?? 0) + Number(stats.talent_pool ?? 0);
                 const percent = total > 0 ? Math.round((passed / total) * 100) : 0;
+                const structured = job.structured_json ?? {};
+                const mustCount = Array.isArray(structured.must_have) ? structured.must_have.length : 0;
+                const coreCount = Array.isArray(structured.core_requirements)
+                  ? structured.core_requirements.length
+                  : 0;
+                const requirementHint =
+                  mustCount + coreCount > 0
+                    ? `必备 ${mustCount} · 核心 ${coreCount}`
+                    : "未填写岗位要求";
                 return (
                   <div className="job-card" key={job.id}>
                     <button
@@ -256,6 +265,8 @@ export function DashboardPage() {
                       </span>
                       <span className="job-card-meta">
                         {[job.business_unit, job.city].filter(Boolean).join(" · ") || "未填部门与城市"}
+                        {" · "}
+                        {requirementHint}
                       </span>
                       {run && (
                         <span className="progress-track">

@@ -55,7 +55,14 @@ backend/app/plugins/
 - `plugin.json` 使用官方飞书 CDN 图标：`https://www.feishu.cn/favicon.ico`。
 - API：`GET /api/plugins` 返回插件清单 + 实时状态（是否安装/已授权/已建表、待同步/已同步/失败计数、下一个主动作）；`POST /api/plugins/{plugin_id}/actions/{action}` 执行 `connect` / `create_table` / `sync`。
 - 前端设置页读取插件清单渲染插件卡片（图标、名称、版本、说明、状态与单一主动作按钮），授权后自动轮询更新状态；不再调用旧的飞书专用接口。
+- 同目录下还打包了 `moka/` 与 `beisen/` 插件清单：使用官方 CDN 图标（`https://www.mokahr.com/favicon.ico`、`https://www.beisen.com/favicon.ico`），状态明确显示「需企业授权」且不可执行同步；真实接入仍需企业开放平台凭证与接口文档。
 - 旧的 `/api/feishu/*` 与 `/api/connectors` 保留兼容；`connectors` 响应已移除指向已删除本地图标的字段。
+
+## 岗位需求与业务方需求
+
+- 岗位编辑抽屉（`JobEditorDrawer`）提供结构化表单：岗位名称/部门/城市/状态/招聘人数/紧急程度；JD 原文与 AI 解析；必备要求、核心职责、核心要求、加分项（每行一条）；业务背景、用人偏好、内部备注；岗位资料（文档 / FAQ / 面试要点）。
+- AI 解析 JD 会直接回填必备/核心/加分项；业务背景、用人偏好与内部备注作为岗位匹配上下文保存，内部备注不进入飞书同步。
+- 工作台岗位卡片展示「必备 / 核心」要求数量与最近筛选进度。
 
 ## 页面与路由
 

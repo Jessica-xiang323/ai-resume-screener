@@ -74,6 +74,7 @@ cd frontend && npm run typecheck && npm run build
 - 模型配置改为云端厂商预设选择（智谱/DeepSeek/OpenAI/通义千问/Kimi），厂商图标来自 jsDelivr `@lobehub/icons-static-svg@1.107.0` CDN，模型使用下拉选择；后端按厂商解析 `ZHIPU_API_KEY` / `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `DASHSCOPE_API_KEY` / `MOONSHOT_API_KEY`，并返回各厂商 Key 配置状态。
 - 设置页支持直接填写/清除 API Key 并「测试连接」：后端新增 `PUT /api/llm/key`、`DELETE /api/llm/key/{provider}`、`POST /api/llm/test`；Key 使用 Fernet（`cryptography`）加密保存到 `backend/data/llm_credentials.json`（密钥与凭据文件权限 0600，已在 `.gitignore` 忽略），接口不回显明文。
 - 验证：前端 `npm run typecheck`、`npm run build` 通过；后端 `pytest` 33 passed（含加密 Key 保存/隐藏/清除/测试连接用例）。
+- 插件列表补充 Moka、北森插件清单（官方 CDN 图标，状态「需企业授权」，不执行真实同步）；岗位编辑表单补齐招聘人数、紧急程度、必备/职责/核心/加分项结构化字段与业务方背景/用人偏好/内部备注。
 
 ## 界面重做（2026-12-21，Apple 27 Golden Gate Liquid Glass）
 

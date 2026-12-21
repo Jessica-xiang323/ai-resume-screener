@@ -98,6 +98,7 @@ function safeHttpUrl(url: string | null | undefined): string | null {
 }
 
 function pluginStatusText(plugin: PluginInfo): string {
+  if (plugin.primary_action === "none") return plugin.last_error || plugin.primary_label;
   if (!plugin.enabled) return "插件已关闭";
   if (!plugin.installed) return "未检测到 lark-cli，请先安装";
   if (!plugin.connected) return "点击右侧按钮完成飞书授权";
@@ -120,7 +121,7 @@ export function SettingsPage() {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
-  const [plugin, setPlugin] = useState<PluginInfo | null>(null);
+  const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginError, setPluginError] = useState<string | null>(null);
   const [pluginBusy, setPluginBusy] = useState<string | null>(null);
   const [flowUrl, setFlowUrl] = useState<string | null>(null);
@@ -151,13 +152,14 @@ export function SettingsPage() {
 
   const loadPlugins = useCallback(async (silent = false) => {
     try {
-      const plugins = await getPlugins();
-      setPlugin(plugins.find((item) => item.id === "feishu") ?? plugins[0] ?? null);
+      setPlugins(await getPlugins());
       setPluginError(null);
     } catch (cause) {
       if (!silent) setPluginError(getErrorMessage(cause));
     }
   }, []);
+
+  const feishuPlugin = plugins.find((item) => item.id === "feishu") ?? null;
 
   useEffect(() => {
     void loadConfig();
@@ -171,8 +173,8 @@ export function SettingsPage() {
   }, [authPending, loadPlugins]);
 
   useEffect(() => {
-    if (plugin?.connected && authPending) setAuthPending(false);
-  }, [plugin?.connected, authPending]);
+    if (feishuPlugin?.connected && authPending) setAuthPending(false);
+  }, [feishuPlugin?.connected, authPending]);
 
   useEffect(() => {
     setApiKeyInput("");
@@ -330,14 +332,14 @@ export function SettingsPage() {
     }
   }
 
-  async function handlePluginAction() {
-    if (!plugin || plugin.primary_action === "none") return;
-    const action = plugin.primary_action;
-    setPluginBusy(action);
+  async function handlePluginAction(target: PluginInfo) {
+    if (target.primary_action === "none") return;
+    const action = target.primary_action;
+    setPluginBusy(target.id);
     setPluginError(null);
     try {
       const result = await runPluginAction(
-        plugin.id,
+        target.id,
         action,
         action === "create_table" ? { name: "AI 简历初筛" } : {},
       );
@@ -583,36 +585,40 @@ export function SettingsPage() {
               <h2>插件</h2>
               <p>已安装的集成插件，一键连接并同步数据。</p>
             </div>
-            {plugin ? (
-              <div className="plugin-row">
-                <div className="plugin-main">
-                  <span className="plugin-icon">
-                    <img src={plugin.icon} alt="" width={24} height={24} />
-                  </span>
-                  <div className="plugin-copy">
-                    <div className="plugin-title">
-                      <span className="setting-label">{plugin.name}</span>
-                      <span className="plugin-version">v{plugin.version}</span>
+            {plugins.length > 0 ? (
+              plugins.map((plugin) => (
+                <div className="plugin-row" key={plugin.id}>
+                  <div className="plugin-main">
+                    <span className="plugin-icon">
+                      <img src={plugin.icon} alt="" width={24} height={24} />
+                    </span>
+                    <div className="plugin-copy">
+                      <div className="plugin-title">
+                        <span className="setting-label">{plugin.name}</span>
+                        <span className="plugin-version">v{plugin.version}</span>
+                      </div>
+                      <div className="setting-hint">{plugin.description}</div>
+                      <div className={`plugin-stats${plugin.primary_action === "none" ? " is-muted" : ""}`}>
+                        {pluginStatusText(plugin)}
+                      </div>
                     </div>
-                    <div className="setting-hint">{plugin.description}</div>
-                    <div className="plugin-stats">{pluginStatusText(plugin)}</div>
+                  </div>
+                  <div className="plugin-action">
+                    {plugin.primary_action !== "none" ? (
+                      <Button
+                        variant="primary"
+                        loading={pluginBusy === plugin.id}
+                        disabled={plugin.primary_disabled || pluginBusy !== null}
+                        onClick={() => void handlePluginAction(plugin)}
+                      >
+                        {plugin.primary_label}
+                      </Button>
+                    ) : (
+                      <Tag tone="orange">{plugin.primary_label}</Tag>
+                    )}
                   </div>
                 </div>
-                <div className="plugin-action">
-                  {plugin.primary_action !== "none" ? (
-                    <Button
-                      variant="primary"
-                      loading={pluginBusy === plugin.primary_action}
-                      disabled={plugin.primary_disabled || pluginBusy !== null}
-                      onClick={() => void handlePluginAction()}
-                    >
-                      {plugin.primary_label}
-                    </Button>
-                  ) : (
-                    <Tag tone="orange">{plugin.primary_label}</Tag>
-                  )}
-                </div>
-              </div>
+              ))
             ) : (
               <div className="setting-row">
                 <div className="setting-hint">正在加载插件…</div>
@@ -625,7 +631,6 @@ export function SettingsPage() {
                 </a>
               </div>
             )}
-            {plugin?.last_error && <div className="setting-error">{plugin.last_error}</div>}
             {pluginError && <div className="setting-error">{pluginError}</div>}
           </section>
         </div>

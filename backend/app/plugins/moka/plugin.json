@@ -1,0 +1,9 @@
+{
+  "id": "moka",
+  "name": "Moka",
+  "version": "1.0.0",
+  "vendor": "Moka",
+  "description": "需企业开放平台/ISV 授权（AppKey/Secret）后接入；当前仅完成插件占位，未执行真实同步。",
+  "icon": "https://www.mokahr.com/favicon.ico",
+  "actions": []
+}

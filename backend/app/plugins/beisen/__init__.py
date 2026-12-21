@@ -1,0 +1,1 @@
+"""Beisen ATS plugin placeholder."""

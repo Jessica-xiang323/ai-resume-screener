@@ -1,0 +1,1 @@
+"""Moka ATS plugin placeholder."""
