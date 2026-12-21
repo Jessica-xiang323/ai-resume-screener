@@ -1,8 +1,9 @@
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "./resolver";
-import { Input, Select, Switch, Tag } from "@douyinfe/semi-ui";
+import { Select, Switch, Tag, TextField } from "../../ui";
+import type { TagTone } from "../../ui";
 import { Field, FormSection } from "./fields";
+import { zodResolver } from "./resolver";
 import { integrationsSchema, type IntegrationValues } from "./schema";
 
 interface IntegrationsFormProps {
@@ -10,28 +11,39 @@ interface IntegrationsFormProps {
   onChange: (values: IntegrationValues) => void;
 }
 
-const CONNECTORS = [
+const CONNECTORS: Array<{
+  name: string;
+  description: string;
+  status: string;
+  tone: TagTone;
+  icon: string;
+}> = [
   {
     name: "飞书多维表格",
     description: "通过官方应用授权后，将审核通过的候选人同步到多维表格。",
     status: "占位配置",
-    color: "blue" as const,
+    tone: "blue",
     icon: "/icons/connectors/feishu.ico",
   },
   {
     name: "Moka",
     description: "企业招聘系统对接位，后续通过开放平台授权接入。",
     status: "未接入",
-    color: "grey" as const,
+    tone: "neutral",
     icon: "/icons/connectors/moka.ico",
   },
   {
     name: "北森",
     description: "企业招聘系统对接位，后续通过开放平台授权接入。",
     status: "未接入",
-    color: "grey" as const,
+    tone: "neutral",
     icon: "/icons/connectors/beisen.ico",
   },
+];
+
+const SYNC_OPTIONS = [
+  { value: "auto", label: "审核通过后自动同步", hint: "审核确认后自动写入飞书" },
+  { value: "manual", label: "手动点击同步", hint: "由你在审核页手动触发" },
 ];
 
 export function IntegrationsForm({ values, onChange }: IntegrationsFormProps) {
@@ -59,16 +71,20 @@ export function IntegrationsForm({ values, onChange }: IntegrationsFormProps) {
         description="本阶段只保存前端占位配置，不执行 OAuth 授权与任何外部请求。"
       >
         <Field label="启用飞书同步">
-          <Controller
-            name="feishuEnabled"
-            control={control}
-            render={({ field }) => (
-              <div className="switch-row">
-                <Switch checked={field.value} onChange={field.onChange} />
-                <span>{field.value ? "已开启（占位）" : "已关闭"}</span>
-              </div>
-            )}
-          />
+          <div className="switch-row">
+            <span>{values.feishuEnabled ? "已开启（占位）" : "已关闭"}</span>
+            <Controller
+              name="feishuEnabled"
+              control={control}
+              render={({ field }) => (
+                <Switch
+                  checked={field.value}
+                  onChange={field.onChange}
+                  label="启用飞书同步"
+                />
+              )}
+            />
+          </div>
         </Field>
 
         <Field
@@ -80,7 +96,11 @@ export function IntegrationsForm({ values, onChange }: IntegrationsFormProps) {
             name="bitableName"
             control={control}
             render={({ field }) => (
-              <Input value={field.value} onChange={field.onChange} style={{ width: "100%" }} />
+              <TextField
+                value={field.value}
+                onChange={field.onChange}
+                aria-label="多维表格名称"
+              />
             )}
           />
         </Field>
@@ -91,13 +111,11 @@ export function IntegrationsForm({ values, onChange }: IntegrationsFormProps) {
             control={control}
             render={({ field }) => (
               <Select
+                ariaLabel="同步方式"
                 value={field.value}
                 onChange={(value) => field.onChange(String(value))}
-                style={{ width: "100%" }}
-              >
-                <Select.Option value="auto">审核通过后自动同步</Select.Option>
-                <Select.Option value="manual">手动点击同步</Select.Option>
-              </Select>
+                options={SYNC_OPTIONS}
+              />
             )}
           />
         </Field>
@@ -116,9 +134,7 @@ export function IntegrationsForm({ values, onChange }: IntegrationsFormProps) {
                 }}
               />
               <strong>{connector.name}</strong>
-              <Tag size="small" color={connector.color}>
-                {connector.status}
-              </Tag>
+              <Tag tone={connector.tone}>{connector.status}</Tag>
             </div>
             <p>{connector.description}</p>
           </div>

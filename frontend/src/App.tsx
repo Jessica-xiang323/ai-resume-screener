@@ -3,9 +3,11 @@ import { AppShell } from "./components/AppShell";
 import { CommandPalette } from "./components/CommandPalette";
 import { CommandPaletteProvider } from "./context/CommandPaletteContext";
 import { DirtyProvider } from "./context/DirtyContext";
+import { ComponentsPage } from "./pages/ComponentsPage";
 import { CandidatesPage } from "./pages/CandidatesPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { ToastViewport } from "./ui";
 
 export default function App() {
   return (
@@ -16,10 +18,12 @@ export default function App() {
             <Route index element={<DashboardPage />} />
             <Route path="candidates" element={<CandidatesPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="components" element={<ComponentsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
         <CommandPalette />
+        <ToastViewport />
       </CommandPaletteProvider>
     </DirtyProvider>
   );

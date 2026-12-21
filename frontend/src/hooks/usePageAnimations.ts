@@ -34,7 +34,7 @@ export function usePageAnimations<T extends HTMLElement = HTMLDivElement>(
         );
       }
 
-      const rows = gsap.utils.toArray<HTMLElement>(".semi-table-tbody .semi-table-row", scope);
+      const rows = gsap.utils.toArray<HTMLElement>("[data-table-row]", scope);
       if (rows.length > 0) {
         gsap.fromTo(
           rows,

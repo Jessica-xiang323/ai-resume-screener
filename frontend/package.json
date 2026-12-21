@@ -10,7 +10,6 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
-    "@douyinfe/semi-ui": "^2.66.0",
     "@gsap/react": "^2.1.2",
     "gsap": "^3.15.1",
     "react": "^19.3.1",

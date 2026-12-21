@@ -16,7 +16,7 @@
 
 ```text
 ├── backend/          # FastAPI + SQLAlchemy + OpenAI SDK 兼容接口
-├── frontend/         # Vite + React 19 + Semi Design + HashRouter（GitHub Pages 兼容）
+├── frontend/         # Vite + React 19 + 自研 Apple HIG 组件 + HashRouter（GitHub Pages 兼容）
 ├── docs/             # 开发说明、前端重构说明、参考项目与架构评审
 ├── logo.png          # 品牌 Logo
 ├── .env.example      # 环境变量模板
@@ -45,7 +45,7 @@ npm run build                # 输出 dist/，可部署 GitHub Pages
 ## 文档
 
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — 架构、API、功能映射、验证记录与已知限制
-- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — 前端重构（Semi Design + HashRouter + RHF/Zod）
+- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — 前端重构（自研 Apple HIG 组件 + HashRouter + RHF/Zod）
 - [`docs/REFERENCE_PROJECTS.md`](docs/REFERENCE_PROJECTS.md) — 已核实参考项目与 CDN 图标资源
 - [`docs/VTABLE_EVALUATION.md`](docs/VTABLE_EVALUATION.md) — 候选人表格性能方案评估
 - [`docs/ARCHITECTURE_REVIEW.md`](docs/ARCHITECTURE_REVIEW.md) — 后端工作流类型与有向图编排评审

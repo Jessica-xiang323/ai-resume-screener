@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Button, Tag, Toast } from "@douyinfe/semi-ui";
+import { Button, Tag, toast } from "../ui";
 import {
   IconFilter,
   IconPlug,
@@ -114,20 +114,20 @@ export function SettingsPage() {
       if (section && SECTION_TAB[section]) {
         setActiveTab(SECTION_TAB[section]);
       }
-      Toast.error(issue?.message ?? "请检查表单填写");
+      toast.error(issue?.message ?? "请检查表单填写");
       return;
     }
     saveSettings(result.data);
     setSaved(result.data);
     setDraft(result.data);
     setDirty("settings", false);
-    Toast.success("保存成功");
+    toast.success("保存成功");
   }
 
   function handleDiscard() {
     setDraft(saved);
     setFormVersion((value) => value + 1);
-    Toast.info("已撤销未保存的修改");
+    toast.info("已撤销未保存的修改");
   }
 
   return (
@@ -141,7 +141,7 @@ export function SettingsPage() {
             localStorage，不调用后端 API。
           </p>
         </div>
-        <Tag size="large" color={dirty ? "orange" : "green"}>
+        <Tag size="md" tone={dirty ? "orange" : "green"}>
           {dirty ? "有未保存的修改" : "已保存"}
         </Tag>
       </div>
@@ -192,14 +192,13 @@ export function SettingsPage() {
           <span>{dirty ? "当前修改尚未保存" : "所有修改已保存到本地"}</span>
         </div>
         <div className="save-bar-actions">
-          <Button size="large" disabled={!dirty} onClick={handleDiscard}>
+          <Button variant="secondary" size="lg" disabled={!dirty} onClick={handleDiscard}>
             放弃修改
           </Button>
           <Button
-            theme="solid"
-            type="primary"
-            size="large"
-            icon={<IconSave size={17} />}
+            variant="primary"
+            size="lg"
+            icon={<IconSave size={16} />}
             disabled={!dirty}
             onClick={handleSave}
           >

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { Toast } from "@douyinfe/semi-ui";
 import { useCommandPalette } from "../context/CommandPaletteContext";
+import { toast } from "../ui";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
 import {
   IconCheck,
@@ -10,6 +10,7 @@ import {
   IconPlus,
   IconSearch,
   IconSettings,
+  IconSpark,
   IconUsers,
 } from "./Icons";
 
@@ -62,13 +63,23 @@ export function CommandPalette() {
         },
       },
       {
+        id: "components",
+        label: "组件规范",
+        hint: "Apple HIG 自研组件展示",
+        icon: <IconSpark size={16} />,
+        action: () => {
+          navigate("/components");
+          close();
+        },
+      },
+      {
         id: "review",
         label: "快速审核",
         hint: "查看待审核候选人",
         icon: <IconCheck size={16} />,
         action: () => {
           close();
-          Toast.info("审核队列将在接入后端后开放");
+          toast.info("审核队列将在接入后端后开放");
         },
       },
       {
@@ -78,7 +89,7 @@ export function CommandPalette() {
         icon: <IconPlus size={16} />,
         action: () => {
           close();
-          Toast.info("岗位创建将在后续版本接入");
+          toast.info("岗位创建将在后续版本接入");
         },
       },
     ],

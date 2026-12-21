@@ -1,155 +1,191 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Toast } from "@douyinfe/semi-ui";
-import {
-  IconChevronRight,
-  IconFilter,
-  IconPlus,
-  IconSearch,
-  IconSettings,
-  IconSpark,
-  IconUsers,
-} from "../components/Icons";
+import { Button, Tag, toast } from "../ui";
+import { IconChevronRight, IconPlus, IconSearch } from "../components/Icons";
 import { CountUp } from "../components/CountUp";
 import { useCommandPalette } from "../context/CommandPaletteContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
-import { mockCandidates } from "../data/mock";
+import { mockCandidates, mockJobs, type CandidateRow } from "../data/mock";
 
-function getGreeting(): string {
+function greeting(): string {
   const hour = new Date().getHours();
-  if (hour < 6) return "夜深了。";
-  if (hour < 12) return "早上好。";
-  if (hour < 18) return "下午好。";
-  return "晚上好。";
+  if (hour < 6) return "夜深了";
+  if (hour < 12) return "早上好";
+  if (hour < 18) return "下午好";
+  return "晚上好";
 }
 
-const METRICS = [
-  { label: "在招岗位", value: 3 },
-  { label: "候选人", value: 128 },
-  { label: "待审核", value: 12 },
-  { label: "人才池", value: 9 },
+const SUMMARY = [
+  { label: "在招岗位", value: 3, hint: "本月新增 1 个" },
+  { label: "候选人", value: 128, hint: "近 7 天新增 24 位" },
+  { label: "待审核", value: 12, hint: "5 位高匹配" },
+  { label: "人才池", value: 9, hint: "优秀但不匹配" },
 ];
 
 export function DashboardPage() {
   const navigate = useNavigate();
   const scopeRef = usePageAnimations();
   const { open: openPalette } = useCommandPalette();
-  const pending = mockCandidates.filter((item) => item.status === "review").slice(0, 3);
+  const [pending, setPending] = useState<CandidateRow[]>(() =>
+    mockCandidates.filter((item) => item.status === "review").slice(0, 4),
+  );
+  const openJobs = mockJobs.filter((job) => job.status === "open").length;
+
+  function decide(candidate: CandidateRow, action: "approve" | "talent" | "reject") {
+    setPending((previous) => previous.filter((item) => item.key !== candidate.key));
+    const message =
+      action === "approve"
+        ? `${candidate.name} 已标记为通过`
+        : action === "talent"
+          ? `${candidate.name} 已加入人才池`
+          : `${candidate.name} 已淘汰`;
+    toast.success(`${message}（演示）`);
+  }
 
   return (
-    <div className="home-page" ref={scopeRef}>
-      <section className="home-hero" data-reveal>
-        <div className="home-hero-mark">
-          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
-          <span>AI 简历初筛工作台</span>
+    <div className="dashboard-app" ref={scopeRef}>
+      <div className="page-heading-row" data-reveal>
+        <div>
+          <div className="eyebrow">工作台</div>
+          <h1 className="page-title">{greeting()}，招聘官。</h1>
+          <p className="page-desc">
+            {pending.length > 0
+              ? `${pending.length} 位候选人等待你的审核，${openJobs} 个岗位在招。`
+              : "所有待审核候选人都已处理完成。"}
+          </p>
         </div>
-        <h1 className="home-greeting">{getGreeting()}</h1>
-        <p className="home-sub">今天想先看哪一批候选人？我可以按你的规则先做一轮初筛。</p>
-      </section>
-
-      <section className="home-composer" data-reveal>
-        <button type="button" className="home-search" onClick={openPalette}>
-          <IconSearch size={18} />
-          <span>搜索候选人、岗位，或输入命令…</span>
-          <kbd>⌘ K</kbd>
-        </button>
-        <div className="home-composer-bar">
-          <div className="home-modes">
-            <button type="button" onClick={() => navigate("/candidates")}>
-              <IconUsers size={14} /> 候选人
-            </button>
-            <button type="button" onClick={() => navigate("/settings")}>
-              <IconFilter size={14} /> 筛选规则
-            </button>
-            <button
-              type="button"
-              onClick={() => Toast.info("界面骨架阶段：简历导入后端接入后开放")}
-            >
-              <IconPlus size={14} /> 导入简历
-            </button>
-          </div>
-          <span className="home-composer-hint">⌘K 打开命令面板</span>
+        <div className="heading-actions">
+          <Button variant="secondary" icon={<IconSearch size={15} />} onClick={openPalette}>
+            搜索或跳转 <kbd>⌘K</kbd>
+          </Button>
+          <Button
+            variant="primary"
+            icon={<IconPlus size={15} />}
+            onClick={() => toast.info("界面骨架阶段：简历导入将在后端接入后开放")}
+          >
+            导入简历
+          </Button>
         </div>
-      </section>
-
-      <div className="home-suggestions" data-reveal>
-        <button type="button" className="home-chip" onClick={() => navigate("/candidates")}>
-          <IconUsers size={14} /> 查看候选人
-        </button>
-        <button type="button" className="home-chip" onClick={() => navigate("/settings")}>
-          <IconFilter size={14} /> 调整硬筛规则
-        </button>
-        <button
-          type="button"
-          className="home-chip"
-          onClick={() => Toast.info("界面骨架阶段：新建岗位需求将在后续接入")}
-        >
-          <IconPlus size={14} /> 新建岗位需求
-        </button>
-        <button type="button" className="home-chip" onClick={() => navigate("/settings")}>
-          <IconSettings size={14} /> 外部集成
-        </button>
       </div>
 
-      <div className="home-ideas" data-reveal>
-        <span className="home-ideas-label">
-          <IconSpark size={14} /> 今日建议
-        </span>
-        <span className="home-ideas-text">3 位高匹配候选人正在等待你的审核</span>
-        <button type="button" onClick={() => navigate("/candidates")}>
-          查看 <IconChevronRight size={13} />
-        </button>
-      </div>
-
-      <section className="home-metrics" data-reveal>
-        {METRICS.map((item) => (
-          <div className="home-metric" key={item.label}>
-            <span className="home-metric-label">{item.label}</span>
-            <span className="home-metric-value">
+      <section className="summary-group" data-reveal>
+        {SUMMARY.map((item) => (
+          <div className="summary-cell" key={item.label}>
+            <span className="summary-label">{item.label}</span>
+            <span className="summary-value">
               <CountUp value={item.value} />
             </span>
+            <span className="summary-hint">{item.hint}</span>
           </div>
         ))}
       </section>
 
-      <section className="home-recent" data-reveal>
-        <div className="home-section-head">
-          <h2>最近需要你审核</h2>
-          <button type="button" onClick={() => navigate("/candidates")}>
-            全部候选人 <IconChevronRight size={13} />
-          </button>
-        </div>
-        <div className="home-recent-list">
-          {pending.map((candidate) => (
-            <button
-              type="button"
-              className="home-recent-row"
-              key={candidate.key}
+      <div className="dashboard-columns">
+        <section className="inset-group" data-reveal>
+          <div className="inset-group-head">
+            <h2>需要你审核</h2>
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => navigate("/candidates")}
             >
-              <span
-                className="avatar-circle small"
-                style={{ backgroundColor: candidate.avatarColor }}
-              >
-                {candidate.initials}
-              </span>
-              <span className="home-recent-main">
-                <span className="home-recent-name">{candidate.name}</span>
-                <span className="home-recent-meta">
-                  {candidate.education} · {candidate.school} · {candidate.jobTitle}
-                </span>
-              </span>
-              <span className="home-recent-tags">
-                {candidate.tags.slice(0, 2).map((tag) => (
-                  <span className="soft-tag" key={tag}>
-                    {tag}
+              全部候选人 <IconChevronRight size={12} />
+            </Button>
+          </div>
+          {pending.length === 0 ? (
+            <div className="inset-empty">没有待审核的候选人了</div>
+          ) : (
+            <div className="review-list">
+              {pending.map((candidate) => (
+                <div className="review-row" key={candidate.key}>
+                  <span
+                    className="avatar-circle"
+                    style={{ backgroundColor: candidate.avatarColor }}
+                  >
+                    {candidate.initials}
                   </span>
-                ))}
-              </span>
-              <span className="home-recent-score">{candidate.matchScore}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+                  <button
+                    type="button"
+                    className="review-person"
+                    onClick={() => navigate("/candidates")}
+                  >
+                    <span className="review-name">{candidate.name}</span>
+                    <span className="review-meta">
+                      {candidate.education} · {candidate.school} · {candidate.jobTitle}
+                    </span>
+                  </button>
+                  <div className="review-tags">
+                    {candidate.tags.slice(0, 2).map((tag) => (
+                      <Tag key={tag}>{tag}</Tag>
+                    ))}
+                  </div>
+                  <span className="review-score">{candidate.matchScore}</span>
+                  <div className="review-actions">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => decide(candidate, "approve")}
+                    >
+                      通过
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => decide(candidate, "talent")}
+                    >
+                      人才池
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => decide(candidate, "reject")}
+                    >
+                      淘汰
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="inset-group" data-reveal>
+          <div className="inset-group-head">
+            <h2>岗位与进度</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => toast.info("岗位管理将在后续页面接入")}
+            >
+              管理
+            </Button>
+          </div>
+          <div className="job-progress-list">
+            {mockJobs.map((job) => {
+              const percent = Math.round((job.shortlisted / job.candidates) * 100);
+              return (
+                <div className="job-progress-row" key={job.key}>
+                  <div className="job-progress-top">
+                    <span className="job-name">{job.title}</span>
+                    <Tag tone={job.status === "open" ? "green" : "neutral"}>
+                      {job.status === "open" ? "招聘中" : "已暂停"}
+                    </Tag>
+                  </div>
+                  <div className="job-progress-meta">
+                    {job.department} · {job.city}
+                  </div>
+                  <div className="progress-track">
+                    <span style={{ width: `${percent}%` }} />
+                  </div>
+                  <div className="job-progress-foot">
+                    {job.shortlisted} / {job.candidates} 人已进入跟进
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import { useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Avatar, Tag } from "@douyinfe/semi-ui";
 import { useCommandPalette } from "../context/CommandPaletteContext";
 import { useDirtyContext } from "../context/DirtyContext";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
@@ -147,16 +146,15 @@ export function AppShell() {
               <span>搜索或跳转</span>
               <kbd>⌘K</kbd>
             </button>
-            <Tag color="green" size="small" className="topbar-status">
-              ● 本地模式
-            </Tag>
+            <span className="status-pill">
+              <span className="status-dot" />
+              本地模式
+            </span>
             <button type="button" className="icon-button" aria-label="通知">
               <IconBell size={18} />
             </button>
             <div className="user-chip">
-              <Avatar size="small" color="blue">
-                HR
-              </Avatar>
+              <span className="user-avatar">HR</span>
               <span>招聘官</span>
             </div>
           </div>

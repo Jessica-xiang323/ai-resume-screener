@@ -166,3 +166,19 @@ export function IconPlug(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function IconChevronDown(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="m5 9 7 7 7-7" />
+    </BaseIcon>
+  );
+}
+
+export function IconX(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </BaseIcon>
+  );
+}

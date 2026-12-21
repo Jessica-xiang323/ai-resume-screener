@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "./resolver";
-import { InputNumber, Tag } from "@douyinfe/semi-ui";
+import { NumberField, Tag } from "../../ui";
 import { Field, FormSection } from "./fields";
+import { zodResolver } from "./resolver";
 import { softWeightsSchema, type SoftWeightsValues } from "./schema";
 
 interface SoftWeightsFormProps {
@@ -22,10 +22,6 @@ const WEIGHT_FIELDS: WeightField[] = [
   { name: "skillMatch", label: "技能匹配权重", hint: "岗位所需核心技能覆盖度" },
   { name: "industryRelevance", label: "行业相关性权重", hint: "行业与业务背景接近程度" },
 ];
-
-function toNumber(value: number | string): number {
-  return typeof value === "number" ? value : Number(value) || 0;
-}
 
 export function SoftWeightsForm({ values, onChange }: SoftWeightsFormProps) {
   const {
@@ -67,13 +63,12 @@ export function SoftWeightsForm({ values, onChange }: SoftWeightsFormProps) {
             name={item.name}
             control={control}
             render={({ field }) => (
-              <InputNumber
+              <NumberField
                 value={field.value}
                 min={1}
                 max={100}
-                precision={0}
-                style={{ width: "100%" }}
-                onChange={(value) => field.onChange(toNumber(value))}
+                ariaLabel={item.label}
+                onChange={field.onChange}
               />
             )}
           />
@@ -89,20 +84,19 @@ export function SoftWeightsForm({ values, onChange }: SoftWeightsFormProps) {
           name="matchThreshold"
           control={control}
           render={({ field }) => (
-            <InputNumber
+            <NumberField
               value={field.value}
               min={0}
               max={100}
-              precision={0}
-              style={{ width: "100%" }}
-              onChange={(value) => field.onChange(toNumber(value))}
+              ariaLabel="岗位通过阈值"
+              onChange={field.onChange}
             />
           )}
         />
       </Field>
 
       <Field label="权重合计" hint="四项权重之和">
-        <Tag size="large" color={total === 100 ? "green" : "orange"}>
+        <Tag size="md" tone={total === 100 ? "green" : "orange"}>
           {total}%
         </Tag>
       </Field>
