@@ -43,8 +43,8 @@ cd frontend && npm install
 6. **内部备注不进入同步**：`internal_notes` 仅作评分上下文，不能出现在飞书 payload。
 7. **前端依赖保持精简**：运行时依赖仅 `react`、`react-dom`、`react-router-dom`、`gsap`、`@gsap/react`。不要引入第三方 UI 框架；样式只保留 `src/styles/app.css`（token + 组件）与 `workspace.css`（页面/外壳）。
 8. **下拉菜单必须 Portal**：`src/ui/Select.tsx` 使用 `createPortal` + fixed 定位，避免被卡片或 backdrop 层遮挡。不要改回 absolute。
-9. **图标/厂商图标使用指定来源**：飞书 `https://www.feishu.cn/favicon.ico`；模型厂商图标使用 `@lobehub/icons-static-svg@1.107.0` CDN；Moka/北森占位插件图标使用官方 favicon CDN。
-10. **Moka / 北森是明确占位**：无企业开放平台凭证与接口文档前，不得伪造真实同步；保持 `primary_disabled=true` 与「需企业授权」提示。
+9. **图标/厂商图标使用指定来源**：飞书 `https://www.feishu.cn/favicon.ico`；模型厂商图标使用 `@lobehub/icons-static-svg@1.107.0` CDN；Moka/北森使用官方 favicon CDN。
+10. **Moka / 北森走官方远程 MCP + OAuth**：实现位于 `app/services/mcp_oauth.py` 与 `app/plugins/{moka,beisen}/`；令牌只能通过 `app/core/credentials.py` 加密存储，接口不得返回令牌；未完成业务字段映射前不得声称已同步 ATS 数据。
 
 ## 4. 后端结构与改动地图
 
@@ -62,7 +62,8 @@ cd frontend && npm install
 | `app/plugins/registry.py` | 扫描 `*/plugin.json`、动态 import、分发 action |
 | `app/plugins/feishu/` | 飞书插件：状态构建与 connect / create_table / sync |
 | `app/services/feishu.py` | 官方 lark-cli 封装、建表、outbox upsert、同步重试 |
-| `app/plugins/moka|beisen/` | 占位插件清单与状态 |
+| `app/services/mcp_oauth.py` | Moka/北森远程 MCP OAuth（DCR + PKCE + 令牌刷新 + tools/list） |
+| `app/plugins/moka|beisen/` | MCP 插件：connect / check 状态与动作 |
 
 ### 后端约定
 

@@ -275,6 +275,9 @@ export interface PluginInfo {
   primary_action: string;
   primary_label: string;
   primary_disabled: boolean;
+  secondary_action?: string | null;
+  secondary_label?: string | null;
+  tool_count?: number;
   last_error: string | null;
 }
 

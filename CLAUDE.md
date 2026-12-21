@@ -8,7 +8,7 @@ Claude Code 在本仓库工作的项目说明。完整开发指南见 `AGENTS.md
 - 后端：FastAPI + SQLAlchemy 2 + SQLite/Postgres，入口 `backend/app/main.py`。
 - 前端：Vite 6 + React 19 + TS strict + 自研 Apple HIG × Linear UI（无第三方 UI 库）+ HashRouter。
 - 入口路由：`/` 工作台、`/candidates` 候选人、`/settings` 设置；上下文路由 `/import`、`/runs`；`/jobs`→`/`，`/review`→`/candidates?view=review`。
-- 飞书：`backend/app/plugins/feishu/` 插件（官方 lark-cli）；Moka/北森为明确占位插件。
+- 飞书：`backend/app/plugins/feishu/` 插件（官方 lark-cli）；Moka/北森：`backend/app/plugins/{moka,beisen}/` + `app/services/mcp_oauth.py`（官方远程 MCP + OAuth）。
 - 模型配置：5 个云端厂商预设（智谱/DeepSeek/OpenAI/通义千问/Kimi），前端 `src/lib/providers.ts` + CDN 图标；API Key 支持设置页加密保存。
 
 ## 命令
@@ -34,7 +34,7 @@ cd frontend && npm install
 1. **不暴露内部概念**：设置页不出现版本/草稿/发布/回滚/审计/硬筛 DSL/权重编辑/字段映射。保存设置 = 内部 `PUT /config/draft` + `POST /config/publish` 一次完成。
 2. **API Key 不回显、不明文落盘**：使用 `app/core/credentials.py`（Fernet，`backend/data/llm_credentials.json` 0600）；接口只返回 `api_keys: { provider: bool }`。不要打印或写入日志。
 3. **飞书 token 由 lark-cli 钥匙串管理**；不得自行持久化 token。飞书新增能力走 `backend/app/plugins/feishu/` 插件与 `/api/plugins`，保持旧 `/api/feishu/*` 兼容。
-4. **Moka/北森不得伪造同步**：缺少企业授权凭证与接口文档时保持占位状态（`primary_disabled: true`、需企业授权）。
+4. **Moka/北森走官方 MCP OAuth**：令牌加密保存、不返回明文；在未实现业务字段映射前，不得声称已同步 ATS 职位/候选人数据。
 5. **内部备注不进入同步 payload**。
 6. **不引入第三方 UI 框架/图标库/状态库/表单库**；运行时依赖保持 5 个。
 7. **样式只有两份**：`frontend/src/styles/app.css`（token + UI 组件）与 `workspace.css`（外壳/页面/抽屉）。改样式前先搜索是否已有类，不要堆叠覆盖层或留死 CSS。

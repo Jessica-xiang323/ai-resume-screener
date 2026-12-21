@@ -58,3 +58,15 @@ def run_action(
         raise ValueError(f"不支持的插件动作: {action}")
     module = _module_for(plugin_id)
     return module.run_action(db, action, payload or {})
+
+
+def handle_oauth_callback(
+    db: Session, plugin_id: str, code: str, state: str
+) -> dict[str, Any]:
+    """Handle an OAuth redirect for a plugin that supports remote authorization."""
+    if plugin_id not in list_manifests():
+        raise PluginNotFound(plugin_id)
+    module = _module_for(plugin_id)
+    if not hasattr(module, "handle_callback"):
+        raise ValueError("该插件不支持 OAuth 回调")
+    return module.handle_callback(db, code, state)

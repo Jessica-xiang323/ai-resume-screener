@@ -98,13 +98,16 @@ function safeHttpUrl(url: string | null | undefined): string | null {
 }
 
 function pluginStatusText(plugin: PluginInfo): string {
-  if (plugin.primary_action === "none") return plugin.last_error || plugin.primary_label;
-  if (!plugin.enabled) return "插件已关闭";
-  if (!plugin.installed) return "未检测到 lark-cli，请先安装";
-  if (!plugin.connected) return "点击右侧按钮完成飞书授权";
-  if (!plugin.configured) return "下一步：创建「初筛通过跟进」和「人才池」两张表";
-  const failed = plugin.stats.failed > 0 ? ` · 失败 ${plugin.stats.failed} 条` : "";
-  return `待同步 ${plugin.stats.pending} 条 · 已同步 ${plugin.stats.synced} 条${failed}`;
+  if (plugin.primary_action === "none") return plugin.primary_label;
+  if (!plugin.enabled) return "已关闭";
+  if (plugin.id === "feishu" && !plugin.installed) return "未安装 lark-cli";
+  if (!plugin.connected) return "未授权";
+  if (typeof plugin.tool_count === "number" && plugin.tool_count > 0) {
+    return `已连接 · ${plugin.tool_count} 个工具`;
+  }
+  if (!plugin.configured) return "未创建同步表格";
+  const failed = plugin.stats.failed > 0 ? ` · 失败 ${plugin.stats.failed}` : "";
+  return `待同步 ${plugin.stats.pending} · 已同步 ${plugin.stats.synced}${failed}`;
 }
 
 export function SettingsPage() {
@@ -125,7 +128,7 @@ export function SettingsPage() {
   const [pluginError, setPluginError] = useState<string | null>(null);
   const [pluginBusy, setPluginBusy] = useState<string | null>(null);
   const [flowUrl, setFlowUrl] = useState<string | null>(null);
-  const [authPending, setAuthPending] = useState(false);
+  const [authPendingId, setAuthPendingId] = useState<string | null>(null);
 
   const applyConfig = useCallback((data: ConfigData) => {
     const cloned = cloneConfig(data);
@@ -159,22 +162,22 @@ export function SettingsPage() {
     }
   }, []);
 
-  const feishuPlugin = plugins.find((item) => item.id === "feishu") ?? null;
-
   useEffect(() => {
     void loadConfig();
     void loadPlugins();
   }, [loadConfig, loadPlugins]);
 
   useEffect(() => {
-    if (!authPending) return undefined;
+    if (!authPendingId) return undefined;
     const timer = window.setInterval(() => void loadPlugins(true), 2000);
     return () => window.clearInterval(timer);
-  }, [authPending, loadPlugins]);
+  }, [authPendingId, loadPlugins]);
 
   useEffect(() => {
-    if (feishuPlugin?.connected && authPending) setAuthPending(false);
-  }, [feishuPlugin?.connected, authPending]);
+    if (!authPendingId) return;
+    const pending = plugins.find((item) => item.id === authPendingId);
+    if (pending?.connected) setAuthPendingId(null);
+  }, [plugins, authPendingId]);
 
   useEffect(() => {
     setApiKeyInput("");
@@ -332,10 +335,11 @@ export function SettingsPage() {
     }
   }
 
-  async function handlePluginAction(target: PluginInfo) {
-    if (target.primary_action === "none") return;
-    const action = target.primary_action;
-    setPluginBusy(target.id);
+  async function handlePluginAction(target: PluginInfo, overrideAction?: string) {
+    if (target.primary_action === "none" && !overrideAction) return;
+    const action = overrideAction ?? target.primary_action;
+    const busyKey = `${target.id}:${action}`;
+    setPluginBusy(busyKey);
     setPluginError(null);
     try {
       const result = await runPluginAction(
@@ -348,11 +352,11 @@ export function SettingsPage() {
         setFlowUrl(url);
         if (url) {
           window.open(url, "_blank", "noopener,noreferrer");
-          toast.info("已打开飞书授权页，完成后状态会自动更新");
+          toast.info("已打开授权页面，完成后状态会自动更新");
         } else {
           toast.info("授权流程已启动");
         }
-        setAuthPending(true);
+        setAuthPendingId(target.id);
       } else if (action === "create_table") {
         toast.success(result.reused ? "已存在同步表格" : "同步表格已创建");
       } else if (action === "sync") {
@@ -361,6 +365,14 @@ export function SettingsPage() {
           toast.success(
             `已同步 ${result.synced ?? 0} 条${result.failed ? `，失败 ${result.failed} 条` : ""}`,
           );
+        }
+      } else if (action === "check") {
+        if (result.connected) {
+          const toolCount =
+            typeof result.tool_count === "number" ? ` · ${result.tool_count} 个工具` : "";
+          toast.success(`${target.name} 连接正常${toolCount}`);
+        } else {
+          toast.error(`${target.name} 未授权，请重新连接`);
         }
       }
       await loadPlugins(true);
@@ -412,12 +424,10 @@ export function SettingsPage() {
           <section className="settings-card">
             <div className="settings-card-head">
               <h2>筛选标准</h2>
-              <p>AI 建议通过或淘汰时使用的分数线。</p>
             </div>
             <div className="setting-row">
               <div>
                 <div className="setting-label">匹配通过分</div>
-                <div className="setting-hint">岗位匹配分达到该值，AI 建议通过</div>
               </div>
               <NumberField
                 min={0}
@@ -430,7 +440,6 @@ export function SettingsPage() {
             <div className="setting-row">
               <div>
                 <div className="setting-label">学历要求</div>
-                <div className="setting-hint">低于该学历的候选人直接淘汰</div>
               </div>
               <Select
                 ariaLabel="学历要求"
@@ -448,12 +457,10 @@ export function SettingsPage() {
           <section className="settings-card">
             <div className="settings-card-head">
               <h2>人才池</h2>
-              <p>与岗位不匹配但质量不错的人，会进入人才池。</p>
             </div>
             <div className="setting-row">
               <div>
                 <div className="setting-label">最低质量分</div>
-                <div className="setting-hint">质量分达到该值才进入人才池</div>
               </div>
               <NumberField
                 min={0}
@@ -470,7 +477,6 @@ export function SettingsPage() {
           <section className="settings-card">
             <div className="settings-card-head">
               <h2>模型配置</h2>
-              <p>选择云端模型厂商与模型；API Key 可加密保存在本机后端，也支持 .env 配置。</p>
             </div>
             <div className="provider-grid" role="radiogroup" aria-label="云端模型厂商">
               {CLOUD_PROVIDERS.map((item) => {
@@ -489,7 +495,6 @@ export function SettingsPage() {
                     </span>
                     <span className="provider-copy">
                       <span className="provider-name">{item.name}</span>
-                      <span className="provider-desc">{item.description}</span>
                     </span>
                     {selected && (
                       <span className="provider-check" aria-hidden="true">
@@ -503,7 +508,6 @@ export function SettingsPage() {
             <div className="setting-row">
               <div>
                 <div className="setting-label">模型</div>
-                <div className="setting-hint">选择 {provider.name} 的可用模型</div>
               </div>
               <Select
                 className="model-select"
@@ -516,9 +520,6 @@ export function SettingsPage() {
             <div className="setting-row">
               <div>
                 <div className="setting-label">API Key</div>
-                <div className="setting-hint">
-                  填写后加密保存在本机后端，不会回显；也可通过 .env 配置 {provider.envKey}
-                </div>
               </div>
               <Tag size="md" tone={apiKeyConfigured ? "green" : "orange"}>
                 {apiKeyConfigured ? "已配置" : "未配置"}
@@ -568,9 +569,6 @@ export function SettingsPage() {
                 >
                   测试连接
                 </Button>
-                <span className="setting-hint">
-                  {apiKeyConfigured ? "使用当前模型发送一次最小请求" : "保存 Key 后可测试连接"}
-                </span>
               </div>
               {testResult && (
                 <div className={`api-key-result${testResult.ok ? " is-ok" : " is-error"}`}>
@@ -583,7 +581,6 @@ export function SettingsPage() {
           <section className="settings-card">
             <div className="settings-card-head">
               <h2>插件</h2>
-              <p>已安装的集成插件，一键连接并同步数据。</p>
             </div>
             {plugins.length > 0 ? (
               plugins.map((plugin) => (
@@ -598,17 +595,30 @@ export function SettingsPage() {
                           <span className="setting-label">{plugin.name}</span>
                           <span className="plugin-version">v{plugin.version}</span>
                         </div>
-                        <div className="setting-hint">{plugin.description}</div>
                         <div className={`plugin-stats${plugin.primary_action === "none" ? " is-muted" : ""}`}>
                           {pluginStatusText(plugin)}
                         </div>
                       </div>
                     </div>
                     <div className="plugin-action">
+                      {plugin.secondary_action && plugin.secondary_label && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          loading={pluginBusy === `${plugin.id}:${plugin.secondary_action}`}
+                          disabled={pluginBusy !== null}
+                          onClick={() =>
+                            plugin.secondary_action &&
+                            void handlePluginAction(plugin, plugin.secondary_action)
+                          }
+                        >
+                          {plugin.secondary_label}
+                        </Button>
+                      )}
                       {plugin.primary_action !== "none" ? (
                         <Button
                           variant="primary"
-                          loading={pluginBusy === plugin.id}
+                          loading={pluginBusy === `${plugin.id}:${plugin.primary_action}`}
                           disabled={plugin.primary_disabled || pluginBusy !== null}
                           onClick={() => void handlePluginAction(plugin)}
                         >
@@ -632,7 +642,7 @@ export function SettingsPage() {
             {flowUrl && (
               <div className="flow-link-row">
                 <a className="flow-link" href={flowUrl} target="_blank" rel="noopener noreferrer">
-                  打开飞书授权页面 ↗
+                  打开授权页面 ↗
                 </a>
               </div>
             )}

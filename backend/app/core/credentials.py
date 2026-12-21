@@ -68,30 +68,30 @@ def _write_tokens(data: dict[str, str]) -> None:
     tmp.replace(path)
 
 
-def set_api_key(provider: str, api_key: str) -> None:
-    """Encrypt and persist one provider's API key."""
-    name = provider.strip().lower()
-    value = api_key.strip()
-    if not name or not value:
-        raise ValueError("厂商与 API Key 不能为空")
+def set_secret(name: str, value: str) -> None:
+    """Encrypt and persist one named secret."""
+    key = name.strip().lower()
+    secret = value.strip()
+    if not key or not secret:
+        raise ValueError("名称与密钥不能为空")
     tokens = _read_tokens()
-    tokens[name] = _fernet().encrypt(value.encode("utf-8")).decode("ascii")
+    tokens[key] = _fernet().encrypt(secret.encode("utf-8")).decode("ascii")
     _write_tokens(tokens)
 
 
-def delete_api_key(provider: str) -> None:
-    """Remove a stored provider API key (no-op when absent)."""
-    name = provider.strip().lower()
+def delete_secret(name: str) -> None:
+    """Remove a stored secret (no-op when absent)."""
+    key = name.strip().lower()
     tokens = _read_tokens()
-    if name in tokens:
-        del tokens[name]
+    if key in tokens:
+        del tokens[key]
         _write_tokens(tokens)
 
 
-def get_api_key(provider: str) -> str | None:
-    """Decrypt and return the stored key for ``provider`` if present."""
-    name = provider.strip().lower()
-    token = _read_tokens().get(name)
+def get_secret(name: str) -> str | None:
+    """Decrypt and return a stored secret if present."""
+    key = name.strip().lower()
+    token = _read_tokens().get(key)
     if not token:
         return None
     try:
@@ -99,6 +99,21 @@ def get_api_key(provider: str) -> str | None:
     except (InvalidToken, OSError, ValueError):
         return None
     return value.strip() or None
+
+
+def set_api_key(provider: str, api_key: str) -> None:
+    """Encrypt and persist one provider's API key."""
+    set_secret(provider, api_key)
+
+
+def delete_api_key(provider: str) -> None:
+    """Remove a stored provider API key (no-op when absent)."""
+    delete_secret(provider)
+
+
+def get_api_key(provider: str) -> str | None:
+    """Decrypt and return the stored key for ``provider`` if present."""
+    return get_secret(provider)
 
 
 def stored_providers() -> list[str]:

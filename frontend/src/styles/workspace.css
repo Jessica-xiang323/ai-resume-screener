@@ -213,6 +213,13 @@
   word-break: break-word;
 }
 
+.error-with-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

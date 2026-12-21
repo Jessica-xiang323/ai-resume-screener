@@ -42,7 +42,7 @@ def _build_client(base_url: str, provider: str | None = None) -> OpenAI:
     if not api_key:
         suffix = f"（{provider}）" if provider else ""
         raise RuntimeError(
-            f"未检测到有效的 LLM API key{suffix}，请在 .env 中配置对应厂商的 API key"
+            f"未检测到有效的 LLM API key{suffix}，请在设置页填写 API Key，或在 .env 中配置后重新上传"
         )
     return OpenAI(api_key=api_key, base_url=base_url)
 

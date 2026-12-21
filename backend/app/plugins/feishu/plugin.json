@@ -5,5 +5,5 @@
   "vendor": "Feishu / Lark",
   "description": "通过官方 lark-cli 授权登录，自动创建多维表格并同步审核结果。",
   "icon": "https://www.feishu.cn/favicon.ico",
-  "actions": ["connect", "create_table", "sync"]
+  "actions": ["connect", "create_table", "sync", "check"]
 }

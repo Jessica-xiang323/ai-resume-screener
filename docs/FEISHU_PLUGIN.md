@@ -217,18 +217,12 @@ Content-Type: application/json
 
 ---
 
-## 9. 扩展其他 ATS 插件
+## 9. 飞书连接按钮与重新授权
 
-Moka、北森已按同一协议放置清单与占位模块：
+- 飞书已连接但无待同步记录时，主动作为「检查连接」（调用 `lark-cli auth status`），不再显示不可点击的「已全部同步」。
+- 已连接时提供次级动作「重新授权」，点击后重新执行 `connect`（浏览器授权）。
+- 若 `lark-cli` 未登录，状态为 `connected=false`，主动作为「连接飞书」。
 
-```text
-backend/app/plugins/moka/plugin.json    # icon: https://www.mokahr.com/favicon.ico
-backend/app/plugins/beisen/plugin.json  # icon: https://www.beisen.com/favicon.ico
-```
+## 10. 其他 ATS 插件
 
-接入真实 API 时需要：
-
-1. 企业开放平台 AppKey / AppSecret 与接口文档；
-2. 在 `plugin.py` 实现 `build_state`、`run_action`；
-3. 需要填写凭据时复用 `app/core/credentials.py` 的加密存储，禁止明文入库/回显；
-4. 在 `plugin.json` 声明 `actions` 并在前端插件卡片按状态渲染。
+Moka、北森已接入官方远程 MCP + OAuth（插件动作 `connect` / `check`，官方 CDN 图标），详见 [`MCP_CONNECTORS.md`](./MCP_CONNECTORS.md)。二者令牌同样通过 `app/core/credentials.py` 加密保存。

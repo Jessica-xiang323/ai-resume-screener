@@ -55,7 +55,7 @@ backend/app/plugins/
 - `plugin.json` 使用官方飞书 CDN 图标：`https://www.feishu.cn/favicon.ico`。
 - API：`GET /api/plugins` 返回插件清单 + 实时状态（是否安装/已授权/已建表、待同步/已同步/失败计数、下一个主动作）；`POST /api/plugins/{plugin_id}/actions/{action}` 执行 `connect` / `create_table` / `sync`。
 - 前端设置页读取插件清单渲染插件卡片（图标、名称、版本、说明、状态与单一主动作按钮），授权后自动轮询更新状态；不再调用旧的飞书专用接口。
-- 同目录下还打包了 `moka/` 与 `beisen/` 插件清单：使用官方 CDN 图标（`https://www.mokahr.com/favicon.ico`、`https://www.beisen.com/favicon.ico`），状态明确显示「需企业授权」且不可执行同步；真实接入仍需企业开放平台凭证与接口文档。
+- 同目录下还有 `moka/` 与 `beisen/` 插件：使用官方 CDN 图标，通过官方远程 MCP + OAuth（`app/services/mcp_oauth.py`）完成连接与工具发现，支持「连接 / 检查连接 / 重新授权」；业务数据映射待扩展。详见 `docs/MCP_CONNECTORS.md`。
 - 旧的 `/api/feishu/*` 与 `/api/connectors` 保留兼容；`connectors` 响应已移除指向已删除本地图标的字段。
 
 ## 岗位需求与业务方需求

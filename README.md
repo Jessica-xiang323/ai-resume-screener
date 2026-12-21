@@ -33,7 +33,7 @@
 | 候选人审核 | 待审核 / 全部 / 已通过 / 人才池视图；候选人详情抽屉展示评分、标签、硬筛结果、匹配/质量维度证据、面试追问、简历原文；通过 / 加入人才池 / 淘汰均需人工确认 |
 | 云端模型配置 | 智谱 AI、DeepSeek、OpenAI、通义千问、Kimi 厂商预设 + CDN 图标 + 模型下拉；API Key 可在设置页填写，Fernet 加密保存；一键测试连接 |
 | 飞书插件 | 官方 `lark-cli` 浏览器授权、一键创建「初筛通过跟进 / 人才池」多维表格、审核后幂等写入 SyncOutbox 并自动同步；官方 CDN 图标；插件清单 + 通用 Action API |
-| ATS 插件占位 | Moka / 北森已打包插件清单与官方 CDN 图标，明确显示「需企业授权」，不执行真实同步 |
+| ATS 插件（Moka / 北森） | 接入官方远程 MCP 服务与 OAuth（PKCE + 动态客户端注册），令牌加密存储、自动刷新、MCP 工具发现；官方 CDN 图标；业务数据同步映射待扩展 |
 | 前端体验 | Apple HIG × Linear 风格；顶部 3 个入口（工作台 / 候选人 / 设置）；⌘K 命令面板；Select Portal 定位；GSAP 微动效 + reduced-motion 降级；桌面与移动自适应 |
 
 ---
@@ -57,7 +57,7 @@ flowchart LR
       Creds[Fernet 加密凭据存储]
       Plugins[插件注册表]
       FeishuPlugin[feishu 插件]
-      AtsPlugins[moka / beisen 占位插件]
+      AtsPlugins[moka / beisen MCP OAuth 插件]
     end
 
     DB[(SQLite / Postgres)]
@@ -121,8 +121,8 @@ backend/app/plugins/
 ├── feishu/
 │   ├── plugin.json          # 官方 CDN 图标 / 版本 / 动作声明
 │   └── plugin.py            # build_state + connect / create_table / sync
-├── moka/                    # ATS 占位插件（需企业授权）
-└── beisen/                  # ATS 占位插件（需企业授权）
+├── moka/                    # Moka 官方 MCP OAuth 插件
+└── beisen/                  # 北森官方 MCP OAuth 插件
 ```
 
 - **官方图标**：`https://www.feishu.cn/favicon.ico`（来自插件清单，由前端直接加载）。
@@ -237,7 +237,7 @@ cd frontend && npm run typecheck && npm run build
 
 ## 已知边界与后续计划
 
-- Moka / 北森目前为插件占位：需要企业开放平台 AppKey/Secret 与接口文档后才能接入真实同步。
+- Moka / 北森已完成官方远程 MCP 的 OAuth 登录与工具发现；把 ATS 职位/候选人数据映射进本系统仍需按企业开通的工具 schema 扩展。
 - 扫描版 PDF / 图片简历暂不支持 OCR；会明确提示。
 - 高级筛选配置（软筛权重、质量 Rubric、标签维度、字段映射等）保留在后端配置中，界面不暴露。
 - 真实云端模型与飞书写入依赖本机凭据；未配置时界面展示明确错误与重试入口。
@@ -250,6 +250,7 @@ cd frontend && npm run typecheck && npm run build
 - [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — Apple HIG × Linear 界面、组件与路由说明
 - [`docs/FEISHU_PLUGIN.md`](docs/FEISHU_PLUGIN.md) — 飞书插件协议、授权、建表、同步与排障
 - [`docs/MODEL_PROVIDERS.md`](docs/MODEL_PROVIDERS.md) — 云端模型厂商预设、CDN 图标与加密 Key 管理
+- [`docs/MCP_CONNECTORS.md`](docs/MCP_CONNECTORS.md) — Moka / 北森官方 MCP OAuth 连接器与 WorkBuddy 机制对照
 - [`AGENTS.md`](AGENTS.md) — AI 编程代理仓库指南
 - [`CLAUDE.md`](CLAUDE.md) — Claude Code 项目工作约定
 

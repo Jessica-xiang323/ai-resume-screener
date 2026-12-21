@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import html
 from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -822,6 +824,41 @@ def test_llm_connection(
 @router.get("/plugins")
 def list_plugins(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return plugin_registry.list_plugins(db)
+
+
+def _oauth_html(title: str, message: str, ok: bool) -> str:
+    color = "#1d8338" if ok else "#c9140c"
+    return f"""<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)}</title></head>
+<body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;background:#f5f5f7;display:flex;align-items:center;justify-content:center;min-height:100vh">
+<div style="background:#fff;border:1px solid #e5e5ea;border-radius:12px;padding:28px 32px;max-width:420px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.06)">
+<h2 style="margin:0 0 8px;font-size:18px;color:{color}">{html.escape(title)}</h2>
+<p style="margin:0;color:#515154;font-size:13px;line-height:1.6">{html.escape(message)}</p>
+</div></body></html>"""
+
+
+@router.get("/plugins/{plugin_id}/oauth/callback", response_class=HTMLResponse)
+def plugin_oauth_callback(
+    plugin_id: str,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+    error_description: str = "",
+    db: Session = Depends(get_db),
+) -> HTMLResponse:
+    if error:
+        message = error_description or error
+        return HTMLResponse(_oauth_html("授权失败", message, False), status_code=400)
+    try:
+        plugin_registry.handle_oauth_callback(db, plugin_id, code, state)
+    except Exception as exc:
+        return HTMLResponse(
+            _oauth_html("授权失败", str(exc)[:300], False), status_code=400
+        )
+    return HTMLResponse(
+        _oauth_html("授权成功", "已完成连接，请关闭此页面并返回设置页。", True)
+    )
 
 
 @router.post("/plugins/{plugin_id}/actions/{action}")

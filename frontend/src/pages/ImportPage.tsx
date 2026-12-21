@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button, SegmentedControl, Table, Tag, TextArea, TextField, toast } from "../ui";
 import type { TableColumn } from "../ui";
 import { Drawer } from "../components/Drawer";
@@ -25,6 +26,7 @@ function importStatusTone(status: string): "blue" | "green" | "red" | "neutral" 
 }
 
 export function ImportPage() {
+  const navigate = useNavigate();
   const [importJobs, setImportJobs] = useState<ImportJob[]>([]);
   const [resumes, setResumes] = useState<ResumeListItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -135,7 +137,19 @@ export function ImportPage() {
       key: "result",
       header: "解析结果",
       render: (job) => {
-        if (job.error) return <span className="error-text">{job.error}</span>;
+        if (job.error) {
+          const needsKey = job.error.includes("API key");
+          return (
+            <div className="error-with-action">
+              <span className="error-text">{job.error}</span>
+              {needsKey && (
+                <Button variant="ghost" size="sm" onClick={() => navigate("/settings")}>
+                  去配置
+                </Button>
+              )}
+            </div>
+          );
+        }
         if (job.status === "completed") {
           return (
             <span className="muted-text">

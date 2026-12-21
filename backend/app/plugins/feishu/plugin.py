@@ -51,7 +51,7 @@ def build_state(db: Session) -> dict[str, Any]:
     elif pending > 0:
         action, label, disabled = "sync", "同步到飞书", False
     else:
-        action, label, disabled = "sync", "已全部同步", True
+        action, label, disabled = "check", "检查连接", False
 
     return {
         "enabled": enabled,
@@ -65,6 +65,8 @@ def build_state(db: Session) -> dict[str, Any]:
         "primary_action": action,
         "primary_label": label,
         "primary_disabled": disabled,
+        "secondary_action": "connect" if installed and connected else None,
+        "secondary_label": "重新授权" if installed and connected else None,
         "last_error": last_error,
     }
 
@@ -86,4 +88,10 @@ def run_action(db: Session, action: str, payload: dict[str, Any]) -> dict[str, A
         if not _feishu_enabled(db):
             return {"processed": 0, "synced": 0, "failed": 0, "skipped": 0, "disabled": True}
         return feishu.sync_pending(db)
+    if action == "check":
+        status = feishu.get_status()
+        return {
+            "installed": bool(status.get("installed")),
+            "connected": bool(status.get("connected")),
+        }
     raise ValueError(f"不支持的飞书插件动作: {action}")

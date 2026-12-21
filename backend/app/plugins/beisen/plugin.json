@@ -3,7 +3,7 @@
   "name": "北森",
   "version": "1.0.0",
   "vendor": "北森 iTalent",
-  "description": "需企业开放平台授权后接入；当前仅完成插件占位，未执行真实同步。",
+  "description": "通过官方 MCP 服务（OAuth 授权）连接企业北森 iTalent 账号。",
   "icon": "https://www.beisen.com/favicon.ico",
-  "actions": []
+  "actions": ["connect", "check"]
 }

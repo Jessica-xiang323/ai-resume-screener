@@ -392,9 +392,9 @@ def test_api_config_and_connectors(db) -> None:
     assert plugins["feishu"]["version"] == "1.0.0"
     assert plugins["feishu"]["stats"]["pending"] == 0
     assert plugins["moka"]["icon"] == "https://www.mokahr.com/favicon.ico"
-    assert plugins["moka"]["primary_disabled"] is True
+    assert plugins["moka"]["primary_action"] == "connect"
     assert plugins["beisen"]["icon"] == "https://www.beisen.com/favicon.ico"
-    assert plugins["beisen"]["primary_disabled"] is True
+    assert plugins["beisen"]["primary_action"] == "connect"
     sync_resp = client.post("/api/plugins/feishu/actions/sync")
     assert sync_resp.status_code == 200
     assert sync_resp.json()["processed"] == 0
@@ -443,6 +443,103 @@ def test_feishu_plugin_sync_action(db, job, monkeypatch: pytest.MonkeyPatch) -> 
     state = next(item for item in registry.list_plugins(db) if item["id"] == "feishu")
     assert state["stats"]["synced"] == 1
     assert state["stats"]["pending"] == 0
+
+
+def test_mcp_oauth_connect_and_tool_discovery(
+    db, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from urllib.parse import parse_qs, urlparse
+
+    from app.plugins import registry
+    from app.services import mcp_oauth
+
+    monkeypatch.setenv("LLM_CREDENTIALS_FILE", str(tmp_path / "mcp_credentials.json"))
+    registrations: list[dict[str, Any]] = []
+
+    class FakeResponse:
+        def __init__(self, status: int = 200, payload: Any = None, headers: dict[str, str] | None = None):
+            self.status_code = status
+            self._payload = payload if payload is not None else {}
+            self.headers = headers or {}
+            self.text = ""
+
+        def json(self) -> Any:
+            return self._payload
+
+    def fake_get(url: str) -> FakeResponse:
+        if "italent" in url:
+            return FakeResponse(payload={
+                "authorization_endpoint": "https://login.italent.cn/oauth/authorize",
+                "token_endpoint": "https://authserver.italent.cn/oauth/token",
+                "registration_endpoint": "https://authserver.italent.cn/oauth/register",
+            })
+        return FakeResponse(payload={
+            "authorization_endpoint": "https://mcp.mokahr.com/authorize",
+            "token_endpoint": "https://mcp.mokahr.com/token",
+            "registration_endpoint": "https://mcp.mokahr.com/register",
+        })
+
+    def fake_post(url: str, **kwargs: Any) -> FakeResponse:
+        if url.endswith("/register"):
+            registrations.append(kwargs.get("json") or {})
+            return FakeResponse(status=201, payload={"client_id": "client-1", "client_secret": "client-secret"})
+        if url.endswith("/token"):
+            form = kwargs.get("data") or {}
+            assert form["grant_type"] == "authorization_code"
+            assert form["code_verifier"]
+            return FakeResponse(payload={
+                "access_token": "access-secret",
+                "refresh_token": "refresh-secret",
+                "expires_in": 3600,
+                "scope": "mcp:tools people:read",
+            })
+        payload = kwargs.get("json") or {}
+        method = payload.get("method")
+        if method == "initialize":
+            return FakeResponse(
+                payload={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-03-26"}},
+                headers={"mcp-session-id": "session-1"},
+            )
+        if method == "notifications/initialized":
+            return FakeResponse(status=202)
+        if method == "tools/list":
+            assert kwargs["headers"]["Mcp-Session-Id"] == "session-1"
+            return FakeResponse(payload={
+                "jsonrpc": "2.0",
+                "id": 2,
+                "result": {
+                    "tools": [
+                        {"name": "search_jobs"},
+                        {"name": "list_pipeline_candidates"},
+                    ]
+                },
+            })
+        return FakeResponse(status=404)
+
+    monkeypatch.setattr(mcp_oauth, "_http_get", fake_get)
+    monkeypatch.setattr(mcp_oauth, "_http_post", fake_post)
+
+    started = registry.run_action(db, "moka", "connect", {})
+    assert started["url"].startswith("https://mcp.mokahr.com/authorize?")
+    assert registrations and registrations[0]["redirect_uris"] == [
+        "http://localhost:8000/api/plugins/moka/oauth/callback"
+    ]
+    state = parse_qs(urlparse(started["url"]).query)["state"][0]
+    assert parse_qs(urlparse(started["url"]).query)["code_challenge_method"] == ["S256"]
+
+    callback = registry.handle_oauth_callback(db, "moka", "code-1", state)
+    assert callback["connected"] is True
+    plugin_state = next(item for item in registry.list_plugins(db) if item["id"] == "moka")
+    assert plugin_state["connected"] is True
+    assert plugin_state["primary_action"] == "check"
+
+    checked = registry.run_action(db, "moka", "check", {})
+    assert checked["tool_count"] == 2
+    assert "search_jobs" in checked["tools"]
+    stored = (tmp_path / "mcp_credentials.json").read_text(encoding="utf-8")
+    assert "access-secret" not in stored
+    assert "refresh-secret" not in stored
+    assert "client-secret" not in stored
 
 
 def test_llm_key_is_encrypted_and_hidden(db, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
