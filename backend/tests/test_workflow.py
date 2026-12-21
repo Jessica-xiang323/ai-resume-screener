@@ -96,29 +96,54 @@ def job(db):
     return job
 
 
-def test_resume_ingest_and_dedup(db, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        resumes, "chat_json", lambda _system, _user: _structured_profile()
-    )
-    first = resumes.ingest_resume(db, "resume.txt", "林小满 简历".encode("utf-8"), "text/plain")
+def test_resume_ingest_and_dedup(db) -> None:
+    content = "林小满\n电话：13800000000\n邮箱：lin@example.com\n本科 软件工程".encode("utf-8")
+    first = resumes.ingest_resume(db, "resume.txt", content, "text/plain")
     assert first["duplicate"] is False
     assert first["candidate_created"] is True
+    assert first["structured"]["name"]["value"] == "林小满"
 
-    duplicate = resumes.ingest_resume(
-        db, "resume.txt", "林小满 简历".encode("utf-8"), "text/plain"
-    )
+    duplicate = resumes.ingest_resume(db, "resume.txt", content, "text/plain")
     assert duplicate["duplicate"] is True
     assert duplicate["candidate_id"] == first["candidate_id"]
 
     # A different file with the same phone attaches to the same candidate.
     other = resumes.ingest_resume(
-        db, "resume_v2.txt", "林小满 更新版简历".encode("utf-8"), "text/plain"
+        db,
+        "resume_v2.txt",
+        "林小满\n电话：13800000000\n更新版简历".encode("utf-8"),
+        "text/plain",
     )
     assert other["duplicate"] is False
     assert other["candidate_created"] is False
     assert other["candidate_id"] == first["candidate_id"]
     assert db.query(Candidate).count() == 1
     assert db.query(ResumeDocument).count() == 2
+
+
+def test_local_resume_parser_extracts_fields_without_llm() -> None:
+    text = (
+        "# 林小满\n"
+        "电话：138-0000-0001\n"
+        "邮箱：lin@example.com\n"
+        "本科 软件工程 江城大学\n"
+        "3 年产品经验\n"
+        "每周可实习 4 天\n"
+        "技能：Python、SQL、Prompt\n"
+        "【项目经历】\n"
+        "- 校园 AI 问答项目｜负责需求分析\n"
+    )
+    data = resumes.extract_structured_local(resumes.to_markdown(text))
+    assert data["name"]["value"] == "林小满"
+    assert data["phone"]["value"] == "13800000001"
+    assert data["email"]["value"] == "lin@example.com"
+    assert data["degree"]["value"] == "本科"
+    assert data["school"]["value"] == "江城大学"
+    assert data["years_experience"]["value"] == 3.0
+    assert "每周" in data["availability"]["value"]
+    skill_values = {item["value"] for item in data["skills"]}
+    assert {"Python", "SQL", "Prompt"} <= skill_values
+    assert len(data["projects"]) == 1
 
 
 def test_markdown_normalization_and_image_rejection() -> None:
@@ -223,10 +248,12 @@ def test_decide_thresholds(db) -> None:
 def test_run_review_and_feishu_sync(
     db, job, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(
-        resumes, "chat_json", lambda _system, _user: _structured_profile()
+    ingested = resumes.ingest_resume(
+        db,
+        "resume.txt",
+        "林小满 简历".encode("utf-8"),
+        chat_fn=lambda _system, _user: _structured_profile(),
     )
-    ingested = resumes.ingest_resume(db, "resume.txt", "林小满 简历".encode("utf-8"))
     assert ingested["duplicate"] is False
 
     monkeypatch.setattr(
@@ -509,11 +536,46 @@ def test_mcp_oauth_connect_and_tool_discovery(
                 "id": 2,
                 "result": {
                     "tools": [
-                        {"name": "search_jobs"},
-                        {"name": "list_pipeline_candidates"},
+                        {
+                            "name": "search_jobs",
+                            "description": "搜索招聘职位并查看 JD",
+                            "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["search", "detail"]}}},
+                        },
+                        {
+                            "name": "list_my_assigned_candidates",
+                            "description": "分配给我处理的候选人",
+                            "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["list", "detail"]}}},
+                        },
                     ]
                 },
             })
+        if method == "tools/call":
+            tool_name = payload["params"]["name"]
+            if tool_name == "search_jobs":
+                data = {"data": {"jobs": [{
+                    "jobId": "J1",
+                    "jobName": "AI 产品经理",
+                    "departmentName": "智能产品部",
+                    "city": "杭州",
+                    "jobDescription": "负责 AI 产品需求分析与落地",
+                    "mustHave": ["本科及以上"],
+                    "status": "招聘中",
+                }]}}
+            elif tool_name == "list_my_assigned_candidates":
+                data = {"data": {"list": [{
+                    "applicationId": "A1",
+                    "candidateName": "张三",
+                    "mobile": "13800001111",
+                    "email": "zhangsan@example.com",
+                    "degree": "本科",
+                    "school": "江城大学",
+                    "skills": ["Python", "SQL"],
+                }]}}
+            else:
+                return FakeResponse(status=404)
+            return FakeResponse(
+                payload={"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False)}]}}
+            )
         return FakeResponse(status=404)
 
     monkeypatch.setattr(mcp_oauth, "_http_get", fake_get)
@@ -531,11 +593,30 @@ def test_mcp_oauth_connect_and_tool_discovery(
     assert callback["connected"] is True
     plugin_state = next(item for item in registry.list_plugins(db) if item["id"] == "moka")
     assert plugin_state["connected"] is True
-    assert plugin_state["primary_action"] == "check"
+    assert plugin_state["primary_action"] == "sync"
 
     checked = registry.run_action(db, "moka", "check", {})
     assert checked["tool_count"] == 2
     assert "search_jobs" in checked["tools"]
+    synced = registry.run_action(db, "moka", "sync", {})
+    assert synced["jobs_created"] == 1
+    assert synced["candidates_created"] == 1
+    assert set(synced["tools_used"]) == {"search_jobs", "list_my_assigned_candidates"}
+    job = db.query(JobRequirement).filter_by(title="AI 产品经理").first()
+    assert job is not None
+    assert job.business_unit == "智能产品部"
+    assert job.structured_json["must_have"] == ["本科及以上"]
+    assert job.structured_json["source"] == "moka"
+    candidate = db.query(Candidate).filter_by(phone="13800001111").first()
+    assert candidate is not None and candidate.name == "张三"
+    document = db.query(ResumeDocument).filter_by(candidate_id=candidate.id).first()
+    assert document is not None
+    assert document.structured_json["source"] == "moka"
+    assert document.structured_json["external_id"] == "A1"
+    again = registry.run_action(db, "moka", "sync", {})
+    assert again["jobs_updated"] == 1
+    assert again["candidates_created"] == 0
+    assert again["candidates_skipped"] == 1
     stored = (tmp_path / "mcp_credentials.json").read_text(encoding="utf-8")
     assert "access-secret" not in stored
     assert "refresh-secret" not in stored
@@ -672,11 +753,10 @@ def test_spawn_flow_collects_url_when_cli_exits_fast(monkeypatch: pytest.MonkeyP
 def test_upload_api_runs_background_job(db, monkeypatch: pytest.MonkeyPatch) -> None:
     from app.main import app
 
-    monkeypatch.setattr(resumes, "chat_json", lambda _system, _user: _structured_profile())
     client = TestClient(app)
     response = client.post(
         "/api/resumes/upload",
-        files=[("files", ("resume.txt", "林小满 简历".encode("utf-8"), "text/plain"))],
+        files=[("files", ("resume.txt", "林小满\n电话：13800000000\n本科".encode("utf-8"), "text/plain"))],
     )
     assert response.status_code == 200
     jobs = response.json()["jobs"]

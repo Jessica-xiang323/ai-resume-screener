@@ -27,7 +27,7 @@
 
 | 模块 | 能力 |
 | --- | --- |
-| 简历导入 | PDF（文字版）/ DOCX / TXT → Markdown 规范全文 + 带 `evidence` / `confidence` 的结构化 JSON；SHA-256 / 手机号 / 邮箱去重；后台任务异步解析与轮询；支持上传文件或粘贴文本二选一 |
+| 简历导入 | PDF（文字版）/ DOCX / TXT → Markdown 规范全文 + 带 `evidence` / `confidence` 的结构化 JSON；**本地离线规则解析，无需 AI/API Key**；SHA-256 / 手机号 / 邮箱去重；后台异步解析与轮询；上传文件或粘贴文本二选一 |
 | 岗位与业务方需求 | 岗位名称、部门、城市、状态、招聘人数、紧急程度；JD 原文 + AI 解析直接回填必备要求、核心要求、加分项；结构化字段包含必备要求 / 核心职责 / 核心要求 / 加分项；业务背景、用人偏好、内部备注；岗位知识资料（文档 / FAQ / 面试要点） |
 | 三步筛选引擎 | 硬筛规则 DSL（缺失字段标记待确认，不误杀）→ LLM 岗位匹配评分（1–5 分 + 原文证据）加权 0–100 → 岗位无关质量 Rubric + 受 schema 约束的画像标签 + 面试追问 |
 | 候选人审核 | 待审核 / 全部 / 已通过 / 人才池视图；候选人详情抽屉展示评分、标签、硬筛结果、匹配/质量维度证据、面试追问、简历原文；通过 / 加入人才池 / 淘汰均需人工确认 |
@@ -237,7 +237,8 @@ cd frontend && npm run typecheck && npm run build
 
 ## 已知边界与后续计划
 
-- Moka / 北森已完成官方远程 MCP 的 OAuth 登录与工具发现；把 ATS 职位/候选人数据映射进本系统仍需按企业开通的工具 schema 扩展。
+- Moka / 北森已完成官方远程 MCP OAuth 连接与「同步职位与候选人」动作（动态读取工具 schema、映射岗位/候选人并去重）；实际返回字段受企业账号权限与 MCP 工具 schema 影响，如遇字段差异会在同步结果/错误中提示。
+- 简历导入不依赖 AI；JD 解析、筛选评分、标签与面试追问依赖已配置的云端模型。
 - 扫描版 PDF / 图片简历暂不支持 OCR；会明确提示。
 - 高级筛选配置（软筛权重、质量 Rubric、标签维度、字段映射等）保留在后端配置中，界面不暴露。
 - 真实云端模型与飞书写入依赖本机凭据；未配置时界面展示明确错误与重试入口。
@@ -250,7 +251,8 @@ cd frontend && npm run typecheck && npm run build
 - [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — Apple HIG × Linear 界面、组件与路由说明
 - [`docs/FEISHU_PLUGIN.md`](docs/FEISHU_PLUGIN.md) — 飞书插件协议、授权、建表、同步与排障
 - [`docs/MODEL_PROVIDERS.md`](docs/MODEL_PROVIDERS.md) — 云端模型厂商预设、CDN 图标与加密 Key 管理
-- [`docs/MCP_CONNECTORS.md`](docs/MCP_CONNECTORS.md) — Moka / 北森官方 MCP OAuth 连接器与 WorkBuddy 机制对照
+- [`docs/MCP_CONNECTORS.md`](docs/MCP_CONNECTORS.md) — Moka / 北森官方 MCP OAuth 连接器与职位/候选人同步
+- [`docs/PROMPTS.md`](docs/PROMPTS.md) — 所有 Prompt 模板位置、变量与修改说明
 - [`AGENTS.md`](AGENTS.md) — AI 编程代理仓库指南
 - [`CLAUDE.md`](CLAUDE.md) — Claude Code 项目工作约定
 

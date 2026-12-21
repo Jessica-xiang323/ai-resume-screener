@@ -13,22 +13,13 @@ from pypdf import PdfReader
 from sqlalchemy.orm import Session
 
 from app.models import Candidate, ResumeDocument
+from app.prompts import load_prompt
 from app.services.llm import chat_json
 from app.services.schemas import EnrichedResume, validate_llm_output
 
-PARSER_VERSION = "v2-evidence"
+PARSER_VERSION = "v3-local"
 SUPPORTED_SUFFIXES = {".txt", ".pdf", ".docx"}
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
-
-EXTRACT_SYSTEM_PROMPT = """你是一名严谨的 HR 简历结构化抽取器。只依据简历原文抽取信息，绝不编造。
-
-输出要求：
-1. 只输出一个 JSON 对象，不要输出解释或 Markdown。
-2. 每个标量字段使用 {"value": 值, "evidence": "简历原文中的证据片段", "confidence": 0~1 的小数} 结构；无法确定时 value 为 null、evidence 为 null、confidence 为 0。
-3. skills 为数组，每项为 {"value": "技能名", "evidence": "原文片段", "confidence": 0.9}。
-4. work_experiences（工作/实习经历）与 projects（项目经历）为数组，每项包含 company、role、period、summary、evidence。
-5. years_experience 为工作年限数字（实习可折算成小数，不确定为 null）；age 为数字；degree 取值 大专/本科/硕士/博士/其他。
-6. 顶层键必须包含：name, phone, email, age, degree, school, major, city, availability, years_experience, skills, work_experiences, projects, candidate_summary。"""
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -79,11 +70,262 @@ def to_markdown(raw_text: str) -> str:
     return text + "\n"
 
 
+SKILL_KEYWORDS: tuple[str, ...] = (
+    "Python", "Java", "Go", "C++", "C#", "JavaScript", "TypeScript", "React", "Vue",
+    "Node.js", "SQL", "MySQL", "PostgreSQL", "Redis", "Linux", "Docker", "Kubernetes",
+    "Git", "HTML", "CSS", "Spring", "Django", "FastAPI", "Flask", "Excel", "Tableau",
+    "Power BI", "Axure", "Figma", "Sketch", "PRD", "Prompt", "RAG", "LangChain",
+    "PyTorch", "TensorFlow", "大模型", "数据分析", "机器学习", "深度学习", "产品设计",
+    "项目管理", "需求分析", "原型设计", "用户研究", "数据可视化", "AIGC", "LLM",
+)
+CITY_NAMES: tuple[str, ...] = (
+    "北京", "上海", "深圳", "广州", "杭州", "成都", "南京", "武汉", "苏州", "西安",
+    "厦门", "长沙", "重庆", "天津", "青岛", "郑州", "合肥", "宁波", "无锡", "珠海",
+)
+DEGREE_MAP: tuple[tuple[str, str], ...] = (
+    ("博士", "博士"),
+    ("硕士", "硕士"),
+    ("研究生", "硕士"),
+    ("本科", "本科"),
+    ("学士", "本科"),
+    ("大专", "大专"),
+    ("专科", "大专"),
+)
+GENERIC_HEADINGS = {"个人简历", "简历", "求职简历", "基本信息", "个人信息", "简历内容"}
+
+
+def _field(value: Any, evidence: str | None = None, confidence: float = 0.75) -> dict[str, Any]:
+    if value is None or value == "":
+        return {"value": None, "evidence": None, "confidence": 0}
+    return {"value": value, "evidence": (evidence or "")[:200] or None, "confidence": confidence}
+
+
+def _plain(line: str) -> str:
+    return re.sub(r"^[#>*\-\s•\d.、]+", "", line).strip()
+
+
+def _find_line(lines: list[str], pattern: str, flags: int = 0) -> tuple[re.Match[str] | None, str]:
+    regex = re.compile(pattern, flags)
+    for line in lines:
+        match = regex.search(line)
+        if match:
+            return match, line.strip()
+    return None, ""
+
+
+def _extract_name(lines: list[str]) -> tuple[str | None, str]:
+    match, line = _find_line(lines, r"姓名\s*[:：]\s*([\u4e00-\u9fa5A-Za-z· ]{2,30})")
+    if match:
+        return match.group(1).strip(), line
+    for raw in lines[:6]:
+        candidate = _plain(raw)
+        if not candidate or candidate in GENERIC_HEADINGS:
+            continue
+        if re.fullmatch(r"[\u4e00-\u9fa5]{2,4}", candidate):
+            return candidate, raw.strip()
+        if re.fullmatch(r"[A-Za-z][A-Za-z .'-]{1,28}", candidate):
+            return candidate.strip(), raw.strip()
+    return None, ""
+
+
+def _extract_section_items(lines: list[str], keywords: tuple[str, ...]) -> list[dict[str, Any]]:
+    heading_pattern = re.compile(
+        r"^(?:#{1,4}\s*)?[\u3000\s]*(工作经历|实习经历|工作经验|项目经历|项目经验|教育经历|教育背景|技能|专业技能|自我评价|个人总结|求职意向)[\u3000\s]*[:：]?$"
+    )
+    entries: list[dict[str, Any]] = []
+    active = False
+    for raw in lines:
+        stripped = raw.strip()
+        if not stripped:
+            continue
+        heading = heading_pattern.match(stripped)
+        if heading:
+            active = any(keyword in heading.group(1) for keyword in keywords)
+            continue
+        if not active:
+            continue
+        if stripped.startswith("#"):
+            active = False
+            continue
+        text = _plain(stripped)
+        if len(text) < 2:
+            continue
+        period_match = re.search(
+            r"(\d{4}[./年-]\d{1,2}\s*(?:-|–|—|~|至)\s*(?:\d{4}[./年-]\d{1,2}|至今|今))",
+            text,
+        )
+        period = period_match.group(1) if period_match else None
+        head = text
+        summary = ""
+        for sep in ("｜", "|", "：", ":"):
+            if sep in text:
+                left, right = text.split(sep, 1)
+                if len(left) <= 40:
+                    head, summary = left.strip(), right.strip()
+                break
+        parts = re.split(r"\s{2,}|[·•|｜]", head)
+        parts = [part.strip() for part in parts if part.strip()]
+        company = parts[0] if parts else head
+        role = parts[1] if len(parts) > 1 else None
+        entries.append(
+            {
+                "company": company[:100] if company else None,
+                "role": role,
+                "period": period,
+                "summary": (summary or text)[:300],
+                "evidence": text[:300],
+            }
+        )
+    return entries[:10]
+
+
+def extract_structured_local(markdown_text: str) -> dict[str, Any]:
+    """Deterministic, offline resume extraction. No LLM/API key required."""
+    lines = [line.strip() for line in markdown_text.splitlines() if line.strip()]
+    text = markdown_text
+
+    phone_match = re.search(
+        r"(?<!\d)(?:\+?86[-\s]?)?(1[3-9]\d[-\s]?\d{4}[-\s]?\d{4})(?!\d)", text
+    )
+    phone = normalize_phone(phone_match.group(1)) if phone_match else None
+    phone_evidence = phone_match.group(0) if phone_match else ""
+
+    email_match = re.search(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", text)
+    email = email_match.group(0) if email_match else None
+
+    age_match, age_line = _find_line(lines, r"(?:年龄|Age)\s*[:：]?\s*(\d{1,2})")
+    if not age_match:
+        age_match, age_line = _find_line(lines, r"(?<!\d)(\d{1,2})\s*岁")
+    age = int(age_match.group(1)) if age_match and 14 <= int(age_match.group(1)) <= 80 else None
+
+    degree = None
+    degree_line = ""
+    for keyword, normalized in DEGREE_MAP:
+        for line in lines:
+            if keyword in line:
+                degree = normalized
+                degree_line = line.strip()
+                break
+        if degree:
+            break
+
+    name, name_line = _extract_name(lines)
+
+    school_match = re.search(r"([\u4e00-\u9fa5A-Za-z·]{2,20}(?:大学|学院|学校))", text)
+    school = school_match.group(1) if school_match else None
+    school_line = next((line for line in lines if school and school in line), "")
+
+    major_match, major_line = _find_line(lines, r"(?:专业\s*[:：]?\s*)([\u4e00-\u9fa5A-Za-z]{2,15})")
+    if not major_match:
+        major_match, major_line = _find_line(lines, r"([\u4e00-\u9fa5A-Za-z]{2,15})专业")
+    major = major_match.group(1) if major_match else None
+
+    city = None
+    city_line = ""
+    city_match, city_line = _find_line(
+        lines, r"(?:期望城市|意向城市|所在城市|现居|城市)\s*[:：]?\s*([\u4e00-\u9fa5]{2,8})"
+    )
+    if city_match:
+        city = city_match.group(1)
+    else:
+        for name_city in CITY_NAMES:
+            if name_city in text:
+                city = name_city
+                city_line = next((line for line in lines if name_city in line), "")
+                break
+
+    availability_match, availability_line = _find_line(
+        lines, r"((?:每周|可实习|到岗时间|实习时间|可到岗)[^\n。；;]{2,40})"
+    )
+    availability = availability_match.group(1).strip() if availability_match else None
+
+    years_match, years_line = _find_line(
+        lines,
+        r"(?:工作年限|工作经验)\s*[:：]?\s*(\d+(?:\.\d+)?)\s*年|(\d+(?:\.\d+)?)\s*年(?:以上)?(?:工作|相关|产品|研发|开发|实习)?经验",
+    )
+    years_value: float | None = None
+    if years_match:
+        raw_years = years_match.group(1) or years_match.group(2)
+        try:
+            candidate_years = float(raw_years)
+            if 0 <= candidate_years <= 50:
+                years_value = candidate_years
+        except (TypeError, ValueError):
+            years_value = None
+    elif any(token in text for token in ("应届", "在校", "实习生")):
+        years_value = 0.0
+        years_line = next((line for line in lines if any(token in line for token in ("应届", "在校", "实习"))), "")
+
+    skills: list[dict[str, Any]] = []
+    seen_skills: set[str] = set()
+    for keyword in SKILL_KEYWORDS:
+        pattern = re.escape(keyword)
+        if keyword.isascii():
+            pattern = rf"(?<![A-Za-z]){pattern}(?![A-Za-z])"
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match and keyword not in seen_skills:
+            seen_skills.add(keyword)
+            skills.append(_field(keyword, match.group(0), 0.8))
+    # "技能" section tokens (Chinese/English words split by separators)
+    skill_heading = re.compile(r"^(?:#{1,4}\s*)?(?:专业技能|技能|技术栈|核心技能)\s*[:：]?$")
+    in_skills = False
+    for raw in lines:
+        stripped = raw.strip()
+        if skill_heading.match(stripped):
+            in_skills = True
+            tail = re.sub(r"^.*?[:：]", "", stripped).strip()
+            if tail and tail not in ("技能", "专业技能", "技术栈", "核心技能"):
+                pass
+            continue
+        if in_skills:
+            if stripped.startswith("#") and not stripped.startswith("###"):
+                in_skills = False
+                continue
+            content = _plain(stripped)
+            if re.match(r"^(教育|工作|实习|项目|自我|求职|基本)", content):
+                in_skills = False
+                continue
+            for token in re.split(r"[,，、/|;；\s]+", content):
+                token = token.strip("。.")
+                if 1 < len(token) <= 20 and token not in seen_skills and len(skills) < 20:
+                    seen_skills.add(token)
+                    skills.append(_field(token, stripped[:120], 0.7))
+
+    work_experiences = _extract_section_items(lines, ("工作经历", "实习经历", "工作经验"))
+    projects = _extract_section_items(lines, ("项目经历", "项目经验"))
+    summary_line = next(
+        (line for line in lines if any(k in line for k in ("自我评价", "个人总结", "个人简介"))),
+        lines[0] if lines else "",
+    )
+    summary = _plain(summary_line) if summary_line else ""
+    if not summary and lines:
+        summary = _plain(lines[0])[:80]
+
+    data = {
+        "name": _field(name, name_line, 0.85),
+        "phone": _field(phone, phone_evidence, 0.98),
+        "email": _field(email, email or "", 0.98),
+        "age": _field(age, age_line, 0.8),
+        "degree": _field(degree, degree_line, 0.85),
+        "school": _field(school, school_line, 0.85),
+        "major": _field(major, major_line, 0.8),
+        "city": _field(city, city_line, 0.75),
+        "availability": _field(availability, availability_line, 0.8),
+        "years_experience": _field(years_value, years_line, 0.8),
+        "skills": skills,
+        "work_experiences": work_experiences,
+        "projects": projects,
+        "candidate_summary": _field(summary or "本地规则解析简历", summary or markdown_text[:120], 0.7),
+    }
+    return validate_llm_output(EnrichedResume, data, "简历结构化")
+
+
 def extract_structured(markdown_text: str, chat_fn: Any | None = None) -> dict[str, Any]:
-    """Call the LLM to extract an evidence-backed structured profile."""
-    chat = chat_fn or chat_json
-    raw = chat(EXTRACT_SYSTEM_PROMPT, markdown_text)
-    return validate_llm_output(EnrichedResume, raw, "简历结构化")
+    """Extract an evidence-backed profile locally; optional chat_fn for AI mode."""
+    if chat_fn is not None:
+        raw = chat_fn(load_prompt("resume_extract"), markdown_text)
+        return validate_llm_output(EnrichedResume, raw, "简历结构化")
+    return extract_structured_local(markdown_text)
 
 
 def _value_of(field: Any) -> Any:

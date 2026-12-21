@@ -18,6 +18,7 @@ from app.models import (
     TalentPoolEntry,
     utcnow,
 )
+from app.prompts import load_prompt, render_prompt
 from app.services import config_store
 from app.services.interviewer import generate_questions
 from app.services.llm import chat_json
@@ -261,15 +262,7 @@ def _dimension_prompt(items: list[dict[str, Any]], purpose: str) -> str:
         f"- {item.get('key')}（{item.get('label', item.get('key'))}），权重 {item.get('weight')}"
         for item in items
     )
-    return f"""你是一名资深招聘评估专家，请完成{purpose}。
-请严格基于候选人简历证据，对下列维度逐项按 1-5 分评分（1=明显不足，3=基本符合，5=非常突出）：
-{lines}
-
-要求：
-1. 每个维度必须给出 evidence（引用候选人简历原文片段）与 confidence（0~1）。
-2. 只输出一个 JSON 对象，不要输出解释或 Markdown。
-3. 输出结构：
-{{"dimensions":[{{"key":"维度key","score":1-5,"evidence":"原文证据","confidence":0.8,"reason":"简短理由"}}],"summary":"一句话总结"}}"""
+    return render_prompt("dimension_eval", PURPOSE=purpose, LINES=lines)
 
 
 def _configured_chat(config: dict[str, Any]) -> ChatFn:
@@ -345,14 +338,7 @@ def evaluate_tags(
             f"{v.get('value')}（{v.get('description') or '无说明'}）" for v in raw_values
         )
         schema_lines.append(f"- {key}（{dimension.get('label', key)}）可选值：{values_text}")
-    system_prompt = f"""你是一名资深 HR 画像标签专家。请依据候选人简历给出与岗位无关的画像标签。
-标签 schema 如下（只能从可选值中选择，每个维度可选 1 个或多个值，无法确定则不选）：
-{chr(10).join(schema_lines)}
-
-要求：
-1. 每个标签必须给出 evidence（简历原文证据）与 confidence（0~1）。
-2. 只输出一个 JSON 对象，不要输出解释或 Markdown。
-3. 输出结构：{{"tags":[{{"dimension":"维度key","value":"标签值","confidence":0.8,"evidence":"原文证据"}}],"notes":"补充说明"}}"""
+    system_prompt = render_prompt("tags_eval", SCHEMA="\n".join(schema_lines))
     chat = chat_fn or chat_json
     raw = chat(system_prompt, json.dumps({"候选人结构化简历": structured}, ensure_ascii=False))
     validated = validate_llm_output(TagEvaluation, raw, "画像标签生成")

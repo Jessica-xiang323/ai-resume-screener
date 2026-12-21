@@ -131,7 +131,9 @@ cd frontend && npm run typecheck && npm run build
 ## 已知限制
 
 - 扫描版 PDF / 图片简历不支持 OCR。
-- Moka / 北森已接入官方远程 MCP OAuth（授权、令牌加密与刷新、工具发现）；ATS 职位/候选人与本系统字段映射尚未实现。外部人才库仅占位。
+- Moka / 北森已接入官方远程 MCP OAuth + 职位/候选人同步（动态 tools/list + tools/call，source + external_id 幂等）；字段映射按常见别名，受企业开通工具 schema 影响。外部人才库仅占位。
+- 简历导入改为本地离线规则解析（无需 AI / API Key）；AI 仅用于 JD 解析、筛选评分、标签与面试追问。
+- Prompt 统一迁移到 `backend/app/prompts/*.md`，详见 `docs/PROMPTS.md`。
 - 飞书 CLI 建表/写入/更新/删除已在本机真实 `lark-cli 1.0.94` 验证；重新授权登录仍需在浏览器完成弹窗同意。字段映射变更后需同步调整已有表列名或重新建表。
 - 未做账号系统（个人工具定位）；若部署到公网，请使用平台访问控制或反向代理保护。
 - 部署（Vercel + 云服务器 / Docker）按约定暂缓，架构已保持可拆分。

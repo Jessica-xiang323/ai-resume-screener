@@ -102,6 +102,11 @@ function pluginStatusText(plugin: PluginInfo): string {
   if (!plugin.enabled) return "已关闭";
   if (plugin.id === "feishu" && !plugin.installed) return "未安装 lark-cli";
   if (!plugin.connected) return "未授权";
+  if (plugin.meta.last_sync_at) {
+    const jobs = Number(plugin.meta.last_sync_jobs ?? 0);
+    const candidates = Number(plugin.meta.last_sync_candidates ?? 0);
+    return `已同步 ${jobs} 个职位 · ${candidates} 位候选人`;
+  }
   if (typeof plugin.tool_count === "number" && plugin.tool_count > 0) {
     return `已连接 · ${plugin.tool_count} 个工具`;
   }
@@ -361,7 +366,11 @@ export function SettingsPage() {
         toast.success(result.reused ? "已存在同步表格" : "同步表格已创建");
       } else if (action === "sync") {
         if (result.disabled) toast.error("飞书插件已在配置中关闭");
-        else {
+        else if (typeof result.jobs_created === "number" || typeof result.candidates_created === "number") {
+          const jobs = Number(result.jobs_created ?? 0) + Number(result.jobs_updated ?? 0);
+          const candidates = Number(result.candidates_created ?? 0);
+          toast.success(`已同步 ${jobs} 个职位、${candidates} 位候选人`);
+        } else {
           toast.success(
             `已同步 ${result.synced ?? 0} 条${result.failed ? `，失败 ${result.failed} 条` : ""}`,
           );

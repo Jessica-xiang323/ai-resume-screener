@@ -83,6 +83,8 @@ sequenceDiagram
 ```http
 POST /api/plugins/moka/actions/connect
 POST /api/plugins/beisen/actions/connect
+POST /api/plugins/moka/actions/sync
+POST /api/plugins/beisen/actions/sync
 POST /api/plugins/moka/actions/check
 GET  /api/plugins/{plugin_id}/oauth/callback?code=...&state=...
 ```
@@ -96,9 +98,23 @@ GET  /api/plugins/{plugin_id}/oauth/callback?code=...&state=...
 
 ---
 
-## 4. 当前边界
+## 4. 职位与候选人同步
 
-- 已完成：官方 OAuth 授权、令牌加密与刷新、MCP 初始化、工具发现与连接检查。
-- 尚未完成：把 Moka/北森 MCP 工具（如职位搜索、候选人列表）自动映射成本系统的岗位导入与候选人同步；这需要按企业实际开通的工具 schema 做业务字段映射。
+已连接后主按钮为「同步职位与候选人」，动作 `sync` 调用 `app/services/mcp_sync.py`：
+
+1. 通过 `tools/list` 动态读取当前账号可见工具与 `inputSchema`。
+2. 按名称 / 描述匹配职位查询工具与候选人查询工具（优先 Moka 的 `search_jobs`、`list_my_assigned_candidates` / `list_pipeline_candidates`，北森按工具描述关键词匹配）；跳过写操作工具。
+3. 按 `inputSchema` 自动构造最小参数（required + 默认/枚举值），调用 `tools/call`；失败时尝试备选工具并返回错误摘要。
+4. 职位映射到 `JobRequirement`：标题、部门、城市、状态、JD、必备/核心/加分/职责、招聘人数；`structured_json` 写入 `source + external_id`。
+5. 候选人映射到 `Candidate + ResumeDocument`：姓名、电话、邮箱、学历、学校、专业、年限、技能与 ATS 原始记录；同样写入 `source + external_id`。
+6. 幂等：职位按 `structured_json.source + external_id` 更新；候选人按 `structured_json.source + external_id` 跳过已导入记录。
+7. 返回 `jobs_created / jobs_updated / candidates_created / candidates_skipped / tools_used / errors`，并写入插件状态 `last_sync_*`。
+
+---
+
+## 5. 当前边界
+
+- 已完成：官方 OAuth 授权、令牌加密与刷新、MCP 初始化、工具发现、连接检查、职位与候选人同步（动态 schema 适配）。
+- 不同企业开通的 MCP 工具与字段名可能不同；映射优先识别常见中英文字段别名，无法识别的字段会忽略，工具调用失败会在同步结果的 `errors` 中返回。
 - 企业账号权限决定 MCP 工具返回的数据范围（如 HR 角色权限）；无权限时接口会返回对应错误。
 - 授权回调依赖 `PUBLIC_BASE_URL` 可从浏览器访问；本地开发默认 `http://localhost:8000`。

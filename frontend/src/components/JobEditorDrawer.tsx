@@ -83,6 +83,7 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
   const [internalNotes, setInternalNotes] = useState(job?.internal_notes ?? "");
   const [saving, setSaving] = useState(false);
   const [parsing, setParsing] = useState(false);
+  const [extraOpen, setExtraOpen] = useState(Boolean(job));
 
   const [knowledge, setKnowledge] = useState<KnowledgeAsset[]>([]);
   const [knowledgeLoading, setKnowledgeLoading] = useState(false);
@@ -238,49 +239,62 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
               <TextField value={city} onChange={setCity} placeholder="可选" />
             </div>
           </div>
-          <div className="form-field">
-            <div className="form-label-row">
-              <span className="form-label">状态</span>
-            </div>
-            <div className="form-control">
-              <Select
-                value={status}
-                onChange={(next) => setStatus(String(next))}
-                options={STATUS_OPTIONS}
-              />
-            </div>
-          </div>
-          <div className="form-field">
-            <div className="form-label-row">
-              <span className="form-label">招聘人数</span>
-            </div>
-            <div className="form-control">
-              <TextField
-                type="number"
-                min={1}
-                value={headcount}
-                onChange={setHeadcount}
-                placeholder="可选，例如 2"
-                aria-label="招聘人数"
-              />
-            </div>
-          </div>
-          <div className="form-field">
-            <div className="form-label-row">
-              <span className="form-label">紧急程度</span>
-            </div>
-            <div className="form-control">
-              <Select
-                value={priority}
-                onChange={(next) => setPriority(String(next))}
-                options={PRIORITY_OPTIONS}
-                ariaLabel="紧急程度"
-              />
-            </div>
-          </div>
+          {job && (
+            <>
+              <div className="form-field">
+                <div className="form-label-row">
+                  <span className="form-label">状态</span>
+                </div>
+                <div className="form-control">
+                  <Select
+                    value={status}
+                    onChange={(next) => setStatus(String(next))}
+                    options={STATUS_OPTIONS}
+                  />
+                </div>
+              </div>
+              <div className="form-field">
+                <div className="form-label-row">
+                  <span className="form-label">招聘人数</span>
+                </div>
+                <div className="form-control">
+                  <TextField
+                    type="number"
+                    min={1}
+                    value={headcount}
+                    onChange={setHeadcount}
+                    placeholder="可选，例如 2"
+                    aria-label="招聘人数"
+                  />
+                </div>
+              </div>
+              <div className="form-field">
+                <div className="form-label-row">
+                  <span className="form-label">紧急程度</span>
+                </div>
+                <div className="form-control">
+                  <Select
+                    value={priority}
+                    onChange={(next) => setPriority(String(next))}
+                    options={PRIORITY_OPTIONS}
+                    ariaLabel="紧急程度"
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 
+      <details
+        className="form-collapsible"
+        open={extraOpen}
+        onToggle={(event) => setExtraOpen(event.currentTarget.open)}
+      >
+        <summary>
+          {job ? "JD 与业务方需求" : "补充 JD 与业务方需求（可选，保存后也可继续完善）"}
+        </summary>
+        <div className="form-collapsible-body">
       <div className="form-section">
         <div className="form-section-head form-section-head-row">
           <div>
@@ -399,6 +413,8 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
           </div>
         </div>
       </div>
+        </div>
+      </details>
 
       {job && (
         <div className="form-section">

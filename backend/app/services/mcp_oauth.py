@@ -281,7 +281,7 @@ def _parse_mcp_response(response: httpx.Response) -> dict[str, Any]:
     return response.json()
 
 
-def list_tools(db: Session, plugin_id: str) -> list[str]:
+def _open_session(db: Session, plugin_id: str) -> tuple[dict[str, Any], dict[str, str]]:
     if not supported(plugin_id):
         raise ValueError("不支持的插件")
     config = SERVERS[plugin_id]
@@ -322,6 +322,11 @@ def list_tools(db: Session, plugin_id: str) -> list[str]:
         )
     except Exception:
         pass
+    return config, headers
+
+
+def list_tool_schemas(db: Session, plugin_id: str) -> list[dict[str, Any]]:
+    config, headers = _open_session(db, plugin_id)
     tools_response = _http_post(
         config["resource"],
         headers=headers,
@@ -336,7 +341,75 @@ def list_tools(db: Session, plugin_id: str) -> list[str]:
         raise RuntimeError(f"{config['name']} MCP 工具列表错误: {tools_payload['error']}")
     tools = (tools_payload.get("result") or {}).get("tools") or []
     return [
-        str(tool.get("name"))
+        {
+            "name": str(tool.get("name")),
+            "description": str(tool.get("description") or ""),
+            "inputSchema": tool.get("inputSchema") or {},
+        }
         for tool in tools
         if isinstance(tool, dict) and tool.get("name")
     ]
+
+
+def list_tools(db: Session, plugin_id: str) -> list[str]:
+    return [tool["name"] for tool in list_tool_schemas(db, plugin_id)]
+
+
+def call_tool(
+    db: Session, plugin_id: str, name: str, arguments: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    config, headers = _open_session(db, plugin_id)
+    response = _http_post(
+        config["resource"],
+        headers=headers,
+        json={
+            "jsonrpc": "2.0",
+            "id": 3,
+            "method": "tools/call",
+            "params": {"name": name, "arguments": arguments or {}},
+        },
+    )
+    if response.status_code in (401, 403):
+        raise ValueError(f"{config['name']} 授权已失效，请重新连接")
+    if response.status_code >= 400:
+        raise RuntimeError(f"{config['name']} 调用工具 {name} 失败: HTTP {response.status_code}")
+    payload = _parse_mcp_response(response)
+    if "error" in payload:
+        error = payload["error"]
+        message = error.get("message") if isinstance(error, dict) else str(error)
+        raise RuntimeError(f"{config['name']} 工具 {name} 错误: {message}")
+    result = payload.get("result") or {}
+    if isinstance(result, dict) and result.get("isError"):
+        text = _result_text(result)
+        raise RuntimeError(f"{config['name']} 工具 {name} 返回错误: {text[:300]}")
+    return result if isinstance(result, dict) else {"value": result}
+
+
+def _result_text(result: dict[str, Any]) -> str:
+    content = result.get("content")
+    if isinstance(content, list):
+        parts = [
+            str(item.get("text") or "")
+            for item in content
+            if isinstance(item, dict) and item.get("type") == "text"
+        ]
+        if any(parts):
+            return "\n".join(part for part in parts if part)
+    structured = result.get("structuredContent")
+    if structured is not None:
+        return json.dumps(structured, ensure_ascii=False)
+    return json.dumps(result, ensure_ascii=False)
+
+
+def decode_tool_result(result: dict[str, Any]) -> Any:
+    """Return structuredContent or parsed JSON/text from a tools/call result."""
+    structured = result.get("structuredContent")
+    if structured is not None:
+        return structured
+    text = _result_text(result).strip()
+    if not text:
+        return {}
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        return {"text": text}

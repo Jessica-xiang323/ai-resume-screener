@@ -3,7 +3,7 @@
   "name": "北森",
   "version": "1.0.0",
   "vendor": "北森 iTalent",
-  "description": "通过官方 MCP 服务（OAuth 授权）连接企业北森 iTalent 账号。",
+  "description": "通过官方 MCP 服务（OAuth 授权）同步企业北森 iTalent 的职位与候选人。",
   "icon": "https://www.beisen.com/favicon.ico",
-  "actions": ["connect", "check"]
+  "actions": ["connect", "sync", "check"]
 }

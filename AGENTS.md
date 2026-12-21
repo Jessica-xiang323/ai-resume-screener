@@ -44,7 +44,9 @@ cd frontend && npm install
 7. **前端依赖保持精简**：运行时依赖仅 `react`、`react-dom`、`react-router-dom`、`gsap`、`@gsap/react`。不要引入第三方 UI 框架；样式只保留 `src/styles/app.css`（token + 组件）与 `workspace.css`（页面/外壳）。
 8. **下拉菜单必须 Portal**：`src/ui/Select.tsx` 使用 `createPortal` + fixed 定位，避免被卡片或 backdrop 层遮挡。不要改回 absolute。
 9. **图标/厂商图标使用指定来源**：飞书 `https://www.feishu.cn/favicon.ico`；模型厂商图标使用 `@lobehub/icons-static-svg@1.107.0` CDN；Moka/北森使用官方 favicon CDN。
-10. **Moka / 北森走官方远程 MCP + OAuth**：实现位于 `app/services/mcp_oauth.py` 与 `app/plugins/{moka,beisen}/`；令牌只能通过 `app/core/credentials.py` 加密存储，接口不得返回令牌；未完成业务字段映射前不得声称已同步 ATS 数据。
+10. **Moka / 北森走官方远程 MCP + OAuth + 同步**：实现位于 `app/services/mcp_oauth.py`、`app/services/mcp_sync.py` 与 `app/plugins/{moka,beisen}/`；令牌只能通过 `app/core/credentials.py` 加密存储，接口不得返回令牌；同步按 `source + external_id` 幂等去重。
+11. **Prompt 统一放 `backend/app/prompts/*.md`**：不要在 service 中新增内联长 prompt；通过 `load_prompt` / `render_prompt` 加载并更新 `docs/PROMPTS.md`。
+12. **简历导入默认不调用 AI**：`extract_structured` 默认走 `extract_structured_local`，只有显式传入 `chat_fn` 才使用 `resume_extract.md`。
 
 ## 4. 后端结构与改动地图
 
@@ -62,8 +64,11 @@ cd frontend && npm install
 | `app/plugins/registry.py` | 扫描 `*/plugin.json`、动态 import、分发 action |
 | `app/plugins/feishu/` | 飞书插件：状态构建与 connect / create_table / sync |
 | `app/services/feishu.py` | 官方 lark-cli 封装、建表、outbox upsert、同步重试 |
-| `app/services/mcp_oauth.py` | Moka/北森远程 MCP OAuth（DCR + PKCE + 令牌刷新 + tools/list） |
-| `app/plugins/moka|beisen/` | MCP 插件：connect / check 状态与动作 |
+| `app/services/mcp_oauth.py` | Moka/北森远程 MCP OAuth（DCR + PKCE + 令牌刷新 + tools/list + tools/call） |
+| `app/services/mcp_sync.py` | Moka/北森职位与候选人同步映射、去重 |
+| `app/plugins/mcp_plugin.py` | MCP 插件通用状态与 connect / sync / check 动作 |
+| `app/plugins/moka|beisen/` | MCP 插件清单与包装 |
+| `app/prompts/*.md` | 全部 AI prompt 模板（集中管理） |
 
 ### 后端约定
 

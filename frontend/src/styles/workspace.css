@@ -762,6 +762,55 @@
   margin-bottom: 10px;
 }
 
+.form-collapsible {
+  margin-top: 18px;
+  border: 1px solid #e5e5ea;
+  border-radius: 10px;
+  background: #fafafa;
+}
+
+.form-collapsible > summary {
+  padding: 11px 14px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 550;
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.form-collapsible > summary::-webkit-details-marker {
+  display: none;
+}
+
+.form-collapsible > summary::after {
+  content: "展开";
+  color: var(--blue);
+  font-size: 12px;
+}
+
+.form-collapsible[open] > summary::after {
+  content: "收起";
+}
+
+.form-collapsible[open] > summary {
+  border-bottom: 1px solid #e5e5ea;
+  background: #fff;
+  border-radius: 10px 10px 0 0;
+}
+
+.form-collapsible-body {
+  padding: 14px;
+  background: #fff;
+  border-radius: 0 0 10px 10px;
+}
+
+.form-collapsible-body .form-section + .form-section {
+  margin-top: 18px;
+}
+
 .form-section-head h3 {
   margin: 0;
   font-family: var(--font-display);

@@ -3,7 +3,7 @@
   "name": "Moka",
   "version": "1.0.0",
   "vendor": "Moka",
-  "description": "通过官方 MCP 服务（OAuth 授权）连接企业 Moka 账号。",
+  "description": "通过官方 MCP 服务（OAuth 授权）同步企业 Moka 的职位与候选人。",
   "icon": "https://www.mokahr.com/favicon.ico",
-  "actions": ["connect", "check"]
+  "actions": ["connect", "sync", "check"]
 }

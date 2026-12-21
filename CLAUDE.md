@@ -34,7 +34,9 @@ cd frontend && npm install
 1. **不暴露内部概念**：设置页不出现版本/草稿/发布/回滚/审计/硬筛 DSL/权重编辑/字段映射。保存设置 = 内部 `PUT /config/draft` + `POST /config/publish` 一次完成。
 2. **API Key 不回显、不明文落盘**：使用 `app/core/credentials.py`（Fernet，`backend/data/llm_credentials.json` 0600）；接口只返回 `api_keys: { provider: bool }`。不要打印或写入日志。
 3. **飞书 token 由 lark-cli 钥匙串管理**；不得自行持久化 token。飞书新增能力走 `backend/app/plugins/feishu/` 插件与 `/api/plugins`，保持旧 `/api/feishu/*` 兼容。
-4. **Moka/北森走官方 MCP OAuth**：令牌加密保存、不返回明文；在未实现业务字段映射前，不得声称已同步 ATS 职位/候选人数据。
+4. **Moka/北森走官方 MCP OAuth + 同步**：令牌加密保存、不返回明文；`sync` 按 `source + external_id` 幂等导入职位与候选人，实际字段受企业 MCP 工具 schema 影响。
+5. **Prompt 集中在 `backend/app/prompts/`**：`jd_parse` / `dimension_eval` / `tags_eval` / `interview_questions` 等模板；改 prompt 改 md 文件并同步 `docs/PROMPTS.md`。
+6. **简历导入不需要 AI**：默认本地规则解析；只有 JD 解析、筛选评分、标签、追问与测试连接调用模型。
 5. **内部备注不进入同步 payload**。
 6. **不引入第三方 UI 框架/图标库/状态库/表单库**；运行时依赖保持 5 个。
 7. **样式只有两份**：`frontend/src/styles/app.css`（token + UI 组件）与 `workspace.css`（外壳/页面/抽屉）。改样式前先搜索是否已有类，不要堆叠覆盖层或留死 CSS。
