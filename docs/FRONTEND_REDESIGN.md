@@ -13,13 +13,16 @@
 
 运行时依赖仅 5 个：`react`、`react-dom`、`react-router-dom`、`gsap`、`@gsap/react`。
 
-## 界面方向
+## 界面方向（DeepTutor × Apple HIG × Linear）
 
-- 顶部胶囊导航（工作台 / 候选人 / 设置），去掉侧栏、顶栏状态、通知、用户区等多余 chrome。
-- Apple 浅色系统视觉：`#f5f5f7` 画布、白色 16px 圆角卡片、细分隔线、SF Pro / 苹方字体栈、系统蓝主按钮、语义色标签。
+- 参考 `docs/references/deeptutor-overview.png` 的暖纸感与编辑感：`#f6f4ef` 暖白画布 + 顶部柔和暖色光晕、衬线展示字体（New York / Songti SC）用于大标题与欢迎语、居中 Hero、充足留白。
+- Apple HIG 材质与细节：`#fffdf9` 暖白表面、20px 圆角卡片、细暖灰分隔线、半透明毛玻璃顶栏、系统蓝仅用于焦点环与语义提示。
+- Linear 的克制控件：主按钮改为墨黑胶囊（`#1c1a17`），次要按钮为暖白描边，文字链接/轻操作使用陶土色 `#a45d38`，整体不再使用通用 SaaS 蓝白配色。
+- 顶部三栏平衡导航：品牌左、胶囊页签居中、⌘K 搜索右；去掉了侧栏、状态/通知/用户区等多余 chrome。
 - 每个页面只保留一个主要动作；其余操作通过点击整行/整卡完成（例如点击候选人行审核、点击岗位卡片编辑）。
 - 自研组件（`src/ui/`）：`Button`、`Tag`、`TextField` / `TextArea`、`NumberField`、`Switch`、`Select`、`SegmentedControl`、`Table`、`toast`。
 - 自研交互组件：`Drawer`（右侧详情面板）、`CandidateDrawer`（候选人画像 + 审核）、`JobEditorDrawer`（岗位编辑）、`CommandPalette`（⌘K）。
+- 欢迎区为标准 Hero：暖色圆角图标 + 衬线大标题（如「晚上好，招聘官。」）+ 简短说明 + 单个墨黑胶囊主按钮，对齐 DeepTutor 的居中共鸣感。
 
 ## 页面与路由
 

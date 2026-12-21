@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Tag, toast } from "../ui";
-import { IconChevronRight, IconImport, IconPlus } from "../components/Icons";
+import { IconChevronRight, IconImport, IconPlus, IconSpark } from "../components/Icons";
 import { CountUp } from "../components/CountUp";
 import { CandidateDrawer } from "../components/CandidateDrawer";
 import { JobEditorDrawer } from "../components/JobEditorDrawer";
@@ -115,27 +115,29 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-app" ref={scopeRef}>
-      <div className="page-heading-row" data-reveal>
-        <div>
-          <h1 className="page-title">{greeting()}，招聘官。</h1>
-          <p className="page-desc">
-            {summary
-              ? pending.length > 0
-                ? `${pending.length} 位候选人等待审核，点击即可查看画像并处理。`
-                : "当前没有待审核候选人，可以导入简历或对岗位开始筛选。"
-              : "正在加载…"}
-          </p>
-        </div>
-        <div className="heading-actions">
+      <section className="dashboard-hero" data-reveal>
+        <span className="hero-mark" aria-hidden="true">
+          <IconSpark size={22} />
+        </span>
+        <h1 className="page-title hero-title">{greeting()}，招聘官。</h1>
+        <p className="page-desc hero-desc">
+          {summary
+            ? pending.length > 0
+              ? `${pending.length} 位候选人等待审核，点击即可查看画像并处理。`
+              : "当前没有待审核候选人，可以导入简历或对岗位开始筛选。"
+            : "正在加载…"}
+        </p>
+        <div className="hero-actions">
           <Button
             variant="primary"
+            size="lg"
             icon={<IconImport size={15} />}
             onClick={() => navigate("/import")}
           >
             导入简历
           </Button>
         </div>
-      </div>
+      </section>
 
       {error && (
         <div className="state-panel error" data-reveal>

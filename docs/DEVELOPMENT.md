@@ -79,6 +79,7 @@ cd frontend && npm run typecheck && npm run build
 - 页面不再显示任何版本号（任务配置版本、简历解析器版本、岗位资料版本等标签均移除）。
 - 候选人列表列精简为：候选人 / 匹配分 / 画像标签 / 状态；岗位筛选仅在存在多个岗位时显示。
 - 验证：`npm run typecheck`、`npm run build` 通过（69 modules，JS 441KB / gzip 145KB）；后端 `pytest` 31 passed；浏览器确认工作台、候选人、设置新版界面正常。
+- 视觉落地（DeepTutor × Apple HIG × Linear）：暖纸画布 `#f6f4ef` + 顶部暖色光晕、衬线展示标题与居中 Hero（「晚上好，招聘官。」+ 单个墨黑胶囊「导入简历」）、墨黑主按钮、陶土色文字操作、暖白 20px 圆角卡片、暖色桌案表格与抽屉；设置页卡片标题改为衬线体，与 DeepTutor 参考图的安静编辑感一致。
 
 ## 界面收敛（2026-12-21，简化复杂交互）
 
