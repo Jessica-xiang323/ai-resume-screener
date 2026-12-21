@@ -1081,6 +1081,47 @@
   border-bottom: 1px solid #f0f0f2;
 }
 
+.api-key-panel {
+  padding: 13px 0 15px;
+}
+
+.api-key-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.api-key-form .ui-field {
+  flex: 1;
+  max-width: 360px;
+}
+
+.api-key-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+}
+
+.api-key-result {
+  margin-top: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.api-key-result.is-ok {
+  background: rgba(52, 199, 89, 0.12);
+  color: var(--green-text);
+}
+
+.api-key-result.is-error {
+  background: #fff6f5;
+  color: var(--red-text);
+}
+
 .provider-card {
   position: relative;
   display: flex;

@@ -9,9 +9,11 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Up
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from app.core.config import settings
+from app.core import credentials
+from app.core.config import PROVIDER_ENV_KEYS, settings
 from app.db import SessionLocal, get_db
 from app.plugins import registry as plugin_registry
+from app.services.llm import chat_json
 from app.models import (
     Candidate,
     ConfigVersion,
@@ -92,6 +94,17 @@ class BitableIn(BaseModel):
 
 class PluginActionIn(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class LlmKeyIn(BaseModel):
+    provider: str
+    api_key: str
+
+
+class LlmTestIn(BaseModel):
+    provider: str | None = None
+    model: str | None = None
+    base_url: str | None = None
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -754,6 +767,56 @@ def list_connectors(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 
 
 # ---------------- plugins ----------------
+
+
+@router.put("/llm/key")
+def save_llm_key(payload: LlmKeyIn) -> dict[str, Any]:
+    provider = payload.provider.strip().lower()
+    if provider not in PROVIDER_ENV_KEYS:
+        raise HTTPException(status_code=400, detail="不支持的模型厂商")
+    api_key = payload.api_key.strip()
+    if not api_key:
+        raise HTTPException(status_code=400, detail="API Key 不能为空")
+    credentials.set_api_key(provider, api_key)
+    return {"ok": True, "provider": provider, "configured": True}
+
+
+@router.delete("/llm/key/{provider}")
+def remove_llm_key(provider: str) -> dict[str, Any]:
+    name = provider.strip().lower()
+    if name not in PROVIDER_ENV_KEYS:
+        raise HTTPException(status_code=400, detail="不支持的模型厂商")
+    credentials.delete_api_key(name)
+    return {"ok": True, "provider": name, "configured": False}
+
+
+@router.post("/llm/test")
+def test_llm_connection(
+    db: Session = Depends(get_db), payload: LlmTestIn | None = None
+) -> dict[str, Any]:
+    published = config_store.ensure_seed(db)
+    draft = config_store.get_draft(db)
+    config = draft.data if draft else published.data
+    llm_config = dict(config.get("llm") or {})
+    if payload is not None:
+        for field in ("provider", "model", "base_url"):
+            value = getattr(payload, field)
+            if value and value.strip():
+                llm_config[field] = value.strip()
+    try:
+        result = chat_json(
+            "You are a connection health check. Reply with JSON only.",
+            'Return {"ok": true}.',
+            llm_config=llm_config,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)[:500]) from exc
+    return {
+        "ok": True,
+        "provider": llm_config.get("provider"),
+        "model": llm_config.get("model"),
+        "result": result,
+    }
 
 
 @router.get("/plugins")

@@ -399,6 +399,28 @@ export const getCandidates = (view: string, jobId?: number) => {
 
 export const getCandidate = (id: number) => apiRequest<CandidateDetail>(`/candidates/${id}`);
 
+export const saveLlmKey = (provider: string, apiKey: string) =>
+  apiRequest<{ ok: boolean; provider: string; configured: boolean }>("/llm/key", {
+    method: "PUT",
+    body: JSON.stringify({ provider, api_key: apiKey }),
+  });
+
+export const removeLlmKey = (provider: string) =>
+  apiRequest<{ ok: boolean; provider: string; configured: boolean }>(
+    `/llm/key/${encodeURIComponent(provider)}`,
+    { method: "DELETE" },
+  );
+
+export const testLlmConnection = (llm: {
+  provider: string;
+  model: string;
+  base_url: string;
+}) =>
+  apiRequest<{ ok: boolean; provider: string; model: string; result: Record<string, unknown> }>(
+    "/llm/test",
+    { method: "POST", body: JSON.stringify(llm) },
+  );
+
 export const getPlugins = () => apiRequest<PluginInfo[]>("/plugins");
 
 export const runPluginAction = (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, NumberField, Select, Tag, toast } from "../ui";
+import { Button, NumberField, Select, Tag, TextField, toast } from "../ui";
 import { IconCheck, IconSave } from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
@@ -7,8 +7,11 @@ import {
   getConfig,
   getPlugins,
   publishConfig,
+  removeLlmKey,
   runPluginAction,
   saveConfigDraft,
+  saveLlmKey,
+  testLlmConnection,
 } from "../lib/api";
 import type { ConfigData, PluginInfo } from "../lib/api";
 import { getErrorMessage } from "../lib/format";
@@ -112,6 +115,10 @@ export function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [apiKeyInput, setApiKeyInput] = useState("");
+  const [keyBusy, setKeyBusy] = useState<"save" | "clear" | null>(null);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const [plugin, setPlugin] = useState<PluginInfo | null>(null);
   const [pluginError, setPluginError] = useState<string | null>(null);
@@ -166,6 +173,11 @@ export function SettingsPage() {
   useEffect(() => {
     if (plugin?.connected && authPending) setAuthPending(false);
   }, [plugin?.connected, authPending]);
+
+  useEffect(() => {
+    setApiKeyInput("");
+    setTestResult(null);
+  }, [draft?.llm.provider]);
 
   const dirty = draft !== null && JSON.stringify(draft) !== baseline;
 
@@ -233,6 +245,12 @@ export function SettingsPage() {
     }
     setSaving(true);
     try {
+      const keyToSave = apiKeyInput.trim();
+      if (keyToSave) {
+        await saveLlmKey(provider.id, keyToSave);
+        setApiKeys((previous) => ({ ...previous, [provider.id]: true }));
+        setApiKeyInput("");
+      }
       const payload: ConfigData = {
         ...draft,
         llm: {
@@ -254,6 +272,61 @@ export function SettingsPage() {
       toast.error(getErrorMessage(cause));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveKey() {
+    const value = apiKeyInput.trim();
+    if (!value) {
+      toast.error("请先填写 API Key");
+      return;
+    }
+    setKeyBusy("save");
+    try {
+      await saveLlmKey(provider.id, value);
+      setApiKeys((previous) => ({ ...previous, [provider.id]: true }));
+      setApiKeyInput("");
+      setTestResult(null);
+      toast.success(`${provider.name} API Key 已加密保存`);
+    } catch (cause) {
+      toast.error(getErrorMessage(cause));
+    } finally {
+      setKeyBusy(null);
+    }
+  }
+
+  async function handleClearKey() {
+    setKeyBusy("clear");
+    try {
+      await removeLlmKey(provider.id);
+      setApiKeys((previous) => ({ ...previous, [provider.id]: false }));
+      setTestResult(null);
+      toast.info(`${provider.name} API Key 已清除`);
+    } catch (cause) {
+      toast.error(getErrorMessage(cause));
+    } finally {
+      setKeyBusy(null);
+    }
+  }
+
+  async function handleTestConnection() {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const result = await testLlmConnection({
+        provider: provider.id,
+        model: draft?.llm.model ?? "",
+        base_url: provider.baseUrl,
+      });
+      const message = `连接成功：${result.provider} · ${result.model}`;
+      setTestResult({ ok: true, message });
+      toast.success(message);
+    } catch (cause) {
+      const message = getErrorMessage(cause);
+      setTestResult({ ok: false, message });
+      toast.error(message);
+    } finally {
+      setTesting(false);
     }
   }
 
@@ -395,7 +468,7 @@ export function SettingsPage() {
           <section className="settings-card">
             <div className="settings-card-head">
               <h2>模型配置</h2>
-              <p>选择云端模型厂商与模型；API Key 只保存在后端环境变量中。</p>
+              <p>选择云端模型厂商与模型；API Key 可加密保存在本机后端，也支持 .env 配置。</p>
             </div>
             <div className="provider-grid" role="radiogroup" aria-label="云端模型厂商">
               {CLOUD_PROVIDERS.map((item) => {
@@ -441,11 +514,67 @@ export function SettingsPage() {
             <div className="setting-row">
               <div>
                 <div className="setting-label">API Key</div>
-                <div className="setting-hint">在后端 .env 配置 {provider.envKey}</div>
+                <div className="setting-hint">
+                  填写后加密保存在本机后端，不会回显；也可通过 .env 配置 {provider.envKey}
+                </div>
               </div>
               <Tag size="md" tone={apiKeyConfigured ? "green" : "orange"}>
                 {apiKeyConfigured ? "已配置" : "未配置"}
               </Tag>
+            </div>
+            <div className="api-key-panel">
+              <div className="api-key-form">
+                <TextField
+                  type="password"
+                  value={apiKeyInput}
+                  onChange={(value) => {
+                    setApiKeyInput(value);
+                    setTestResult(null);
+                  }}
+                  placeholder={apiKeyConfigured ? "输入新的 API Key 以替换" : `粘贴 ${provider.envKey}`}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-label="API Key"
+                  name={`llm-key-${provider.id}`}
+                />
+                <Button
+                  variant="primary"
+                  loading={keyBusy === "save"}
+                  disabled={!apiKeyInput.trim() || keyBusy !== null}
+                  onClick={() => void handleSaveKey()}
+                >
+                  保存 Key
+                </Button>
+                {apiKeyConfigured && (
+                  <Button
+                    variant="ghost"
+                    loading={keyBusy === "clear"}
+                    disabled={keyBusy !== null}
+                    onClick={() => void handleClearKey()}
+                  >
+                    清除
+                  </Button>
+                )}
+              </div>
+              <div className="api-key-actions">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={testing}
+                  disabled={!apiKeyConfigured}
+                  onClick={() => void handleTestConnection()}
+                >
+                  测试连接
+                </Button>
+                <span className="setting-hint">
+                  {apiKeyConfigured ? "使用当前模型发送一次最小请求" : "保存 Key 后可测试连接"}
+                </span>
+              </div>
+              {testResult && (
+                <div className={`api-key-result${testResult.ok ? " is-ok" : " is-error"}`}>
+                  {testResult.message}
+                </div>
+              )}
             </div>
           </section>
 

@@ -398,6 +398,31 @@ def test_api_config_and_connectors(db) -> None:
     assert client.post("/api/plugins/missing/actions/sync").status_code == 404
 
 
+def test_llm_key_is_encrypted_and_hidden(db, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    credential_file = tmp_path / "llm_credentials.json"
+    monkeypatch.setenv("LLM_CREDENTIALS_FILE", str(credential_file))
+    from app.api import routes
+    from app.main import app
+
+    client = TestClient(app)
+    saved = client.put("/api/llm/key", json={"provider": "deepseek", "api_key": "sk-test-secret"})
+    assert saved.status_code == 200
+    config_resp = client.get("/api/config")
+    assert config_resp.status_code == 200
+    payload = config_resp.json()
+    assert payload["llm"]["api_keys"]["deepseek"] is True
+    assert "sk-test-secret" not in json.dumps(payload)
+    assert "sk-test-secret" not in credential_file.read_text(encoding="utf-8")
+    monkeypatch.setattr(routes, "chat_json", lambda *_args, **_kwargs: {"ok": True})
+    tested = client.post("/api/llm/test")
+    assert tested.status_code == 200
+    assert tested.json()["ok"] is True
+    removed = client.delete("/api/llm/key/deepseek")
+    assert removed.status_code == 200
+    assert client.get("/api/config").json()["llm"]["api_keys"]["deepseek"] is False
+    assert client.put("/api/llm/key", json={"provider": "unknown", "api_key": "x"}).status_code == 400
+
+
 def test_feishu_status_extract_url(monkeypatch: pytest.MonkeyPatch) -> None:
     assert feishu.extract_url("open https://example.com/auth?code=1  ok") == "https://example.com/auth?code=1"
     monkeypatch.setattr(feishu, "_run_cli", lambda args, timeout=30: feishu.CliResult(0, "Logged in as HR", ""))

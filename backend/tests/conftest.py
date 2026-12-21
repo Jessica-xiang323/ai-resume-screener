@@ -12,8 +12,9 @@ FIXTURES_DIR = TESTS_DIR / "fixtures"
 GOLDEN_DIR = TESTS_DIR / "golden"
 REPO_ROOT = TESTS_DIR.parents[1]
 
-# Keep test runs isolated from the local development database.
+# Keep test runs isolated from the local development database and credentials.
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{TESTS_DIR / 'test_app.db'}")
+os.environ.setdefault("LLM_CREDENTIALS_FILE", str(TESTS_DIR / "test_llm_credentials.json"))
 
 
 def load_golden(name: str) -> dict[str, Any]:

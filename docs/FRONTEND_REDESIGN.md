@@ -36,8 +36,9 @@
 | Kimi | `.../moonshot.svg` | `MOONSHOT_API_KEY` |
 
 - 用户只需点选厂商卡片，再从下拉选择模型；`base_url` 由厂商预设自动带出，不再手填 provider/model/URL。
-- 后端 `GET /api/config` 返回 `llm.provider`、`llm.api_keys`（各厂商 Key 是否已配置，仅布尔值）；后端 `resolve_llm_api_key(provider)` 按当前厂商解析对应环境变量。
-- `.env.example` 列出各厂商 Key 变量名。
+- 设置页提供密码输入框保存/清除 API Key，并可一键「测试连接」；保存后 Key 通过 Fernet（AES + HMAC）加密写入 `backend/data/llm_credentials.json`，密钥文件权限为 0600，接口从不回显明文。
+- 后端 `GET /api/config` 返回 `llm.provider`、`llm.api_keys`（各厂商 Key 是否已配置，仅布尔值）；`PUT /api/llm/key`、`DELETE /api/llm/key/{provider}` 管理加密凭据；`POST /api/llm/test` 用当前厂商/模型发送一次最小请求验证连接。
+- 后端 `resolve_llm_api_key(provider)` 优先读取加密凭据，其次读取对应环境变量（`ZHIPU_API_KEY` / `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `DASHSCOPE_API_KEY` / `MOONSHOT_API_KEY`）。`.env.example` 已列出全部变量名。
 
 ## 飞书插件体系
 

@@ -5,6 +5,8 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core import credentials
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_ROOT = REPO_ROOT / "backend"
 
@@ -53,8 +55,15 @@ class Settings(BaseSettings):
         """Return the configured API key for ``provider`` (or any provider)."""
         names: tuple[str, ...]
         if provider:
+            stored = credentials.get_api_key(provider)
+            if stored:
+                return stored
             names = (*PROVIDER_ENV_KEYS.get(provider.strip().lower(), ()), "llm_api_key")
         else:
+            for candidate_provider in PROVIDER_ENV_KEYS:
+                stored = credentials.get_api_key(candidate_provider)
+                if stored:
+                    return stored
             names = (
                 "llm_api_key",
                 *(name for group in PROVIDER_ENV_KEYS.values() for name in group),
