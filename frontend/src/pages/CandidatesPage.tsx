@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from "react";
-import { Button, Input, Modal, Select, Table, Tag } from "@douyinfe/semi-ui";
-import { IconSearch } from "../components/Icons";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Button, Input, Select, Table, Tag, Toast } from "@douyinfe/semi-ui";
+import { IconChevronRight, IconSearch } from "../components/Icons";
 import { mockCandidates, type CandidateRow, type CandidateStatus } from "../data/mock";
 import { usePageAnimations } from "../hooks/usePageAnimations";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
@@ -114,7 +114,7 @@ export function CandidatesPage() {
       width: 90,
       render: (_: unknown, record: CandidateRow) => (
         <Button theme="borderless" type="primary" onClick={() => setActive(record)}>
-          查看
+          查看 <IconChevronRight size={12} />
         </Button>
       ),
     },
@@ -140,6 +140,12 @@ export function CandidatesPage() {
               {mockCandidates.filter((item) => item.status === "passed").length}
             </span>
             <span className="mini-stat-label">已通过</span>
+          </div>
+          <div className="mini-stat">
+            <span className="mini-stat-value">
+              {mockCandidates.filter((item) => item.status === "review").length}
+            </span>
+            <span className="mini-stat-label">待审核</span>
           </div>
         </div>
       </div>
@@ -184,108 +190,161 @@ export function CandidatesPage() {
         />
       </div>
 
-      <Modal
-        title={active ? `${active.name} · 候选人详情` : "候选人详情"}
-        visible={active !== null}
-        onCancel={() => setActive(null)}
-        footer={null}
-        width={560}
-      >
-        {active && <CandidateModalContent candidate={active} />}
-      </Modal>
+      {active && (
+        <CandidateDrawer
+          key={active.key}
+          candidate={active}
+          onClose={() => setActive(null)}
+        />
+      )}
     </div>
   );
 }
 
-function CandidateModalContent({ candidate }: { candidate: CandidateRow }) {
-  const ref = useRef<HTMLDivElement>(null);
+function CandidateDrawer({
+  candidate,
+  onClose,
+}: {
+  candidate: CandidateRow;
+  onClose: () => void;
+}) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [onClose]);
 
   useGSAP(
     () => {
-      const root = ref.current;
-      if (!root || prefersReducedMotion()) return;
-      const parts = root.querySelectorAll<HTMLElement>(
-        ".candidate-modal-head > *, .modal-grid > div, .modal-tags",
+      if (prefersReducedMotion()) return;
+      gsap.fromTo(
+        ".drawer-backdrop",
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.25, ease: "power2.out" },
       );
       gsap.fromTo(
-        root,
-        { autoAlpha: 0, y: 12, scale: 0.985 },
+        panelRef.current,
+        { xPercent: 100 },
+        { xPercent: 0, duration: 0.45, ease: "power3.out" },
+      );
+      gsap.fromTo(
+        ".drawer-head, .drawer-score-row, .drawer-section, .drawer-actions",
+        { autoAlpha: 0, y: 12 },
         {
           autoAlpha: 1,
           y: 0,
-          scale: 1,
-          duration: 0.38,
-          ease: "power3.out",
-          clearProps: "opacity,visibility,transform",
-        },
-      );
-      gsap.fromTo(
-        parts,
-        { autoAlpha: 0, y: 8 },
-        {
-          autoAlpha: 1,
-          y: 0,
-          duration: 0.3,
+          duration: 0.35,
           ease: "power2.out",
-          stagger: 0.035,
-          delay: 0.06,
+          stagger: 0.05,
+          delay: 0.12,
           clearProps: "opacity,visibility,transform",
         },
       );
     },
-    { scope: ref },
+    { scope: rootRef },
   );
 
+  function act(message: string) {
+    Toast.success(message);
+    onClose();
+  }
+
   return (
-    <div className="candidate-modal" ref={ref}>
-      <div className="candidate-modal-head">
-        <span
-          className="avatar-circle large"
-          style={{ backgroundColor: candidate.avatarColor }}
-        >
-          {candidate.initials}
-        </span>
-        <div>
-          <div className="highlight-name">{candidate.name}</div>
-          <div className="candidate-sub">
-            {candidate.education} · {candidate.school} · {candidate.major}
+    <div className="drawer-root" ref={rootRef} role="dialog" aria-modal="true" aria-label={`${candidate.name} 详情`}>
+      <div className="drawer-backdrop" onClick={onClose} />
+      <aside className="drawer-panel" ref={panelRef}>
+        <header className="drawer-head">
+          <span
+            className="avatar-circle large"
+            style={{ backgroundColor: candidate.avatarColor }}
+          >
+            {candidate.initials}
+          </span>
+          <div className="drawer-head-copy">
+            <div className="drawer-name">{candidate.name}</div>
+            <div className="candidate-sub">
+              {candidate.education} · {candidate.school} · {candidate.major}
+            </div>
           </div>
-        </div>
-        <div className={`score-pill large ${scoreTone(candidate.matchScore)}`}>
-          <strong>{candidate.matchScore}</strong>
-          <span>/ 100</span>
-        </div>
-      </div>
-      <div className="modal-grid">
-        <div>
-          <span className="modal-label">应聘岗位</span>
-          <span>{candidate.jobTitle}</span>
-        </div>
-        <div>
-          <span className="modal-label">当前状态</span>
+          <button type="button" className="drawer-close" onClick={onClose} aria-label="关闭详情">
+            ×
+          </button>
+        </header>
+
+        <div className="drawer-score-row">
+          <div className={`score-pill large ${scoreTone(candidate.matchScore)}`}>
+            <strong>{candidate.matchScore}</strong>
+            <span>/ 100</span>
+          </div>
           <Tag size="small" color={STATUS_META[candidate.status].color}>
             {STATUS_META[candidate.status].label}
           </Tag>
+          <span className="drawer-score-caption">岗位匹配分</span>
         </div>
-        <div>
-          <span className="modal-label">联系电话</span>
-          <span>{candidate.phone}</span>
-        </div>
-        <div>
-          <span className="modal-label">邮箱</span>
-          <span>{candidate.email}</span>
-        </div>
-      </div>
-      <div className="modal-tags">
-        <span className="modal-label">画像标签</span>
-        <div className="table-tags">
-          {candidate.tags.map((tag, index) => (
-            <Tag key={tag} size="small" color={TAG_COLORS[index % TAG_COLORS.length]}>
-              {tag}
-            </Tag>
-          ))}
-        </div>
-      </div>
+
+        <section className="drawer-section">
+          <h3>基本信息</h3>
+          <dl className="drawer-meta">
+            <div>
+              <dt>应聘岗位</dt>
+              <dd>{candidate.jobTitle}</dd>
+            </div>
+            <div>
+              <dt>联系电话</dt>
+              <dd>{candidate.phone}</dd>
+            </div>
+            <div>
+              <dt>邮箱</dt>
+              <dd>{candidate.email}</dd>
+            </div>
+            <div>
+              <dt>最近更新</dt>
+              <dd>{candidate.updatedAt}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section className="drawer-section">
+          <h3>画像标签</h3>
+          <div className="table-tags">
+            {candidate.tags.map((tag, index) => (
+              <Tag key={tag} size="small" color={TAG_COLORS[index % TAG_COLORS.length]}>
+                {tag}
+              </Tag>
+            ))}
+          </div>
+        </section>
+
+        <footer className="drawer-actions">
+          <Button
+            theme="solid"
+            type="primary"
+            onClick={() => act(`已标记 ${candidate.name} 通过初筛（演示）`)}
+          >
+            通过初筛
+          </Button>
+          <Button onClick={() => act(`${candidate.name} 已加入人才池（演示）`)}>
+            加入人才池
+          </Button>
+          <Button
+            theme="borderless"
+            type="danger"
+            onClick={() => act(`${candidate.name} 已淘汰（演示）`)}
+          >
+            淘汰
+          </Button>
+        </footer>
+      </aside>
     </div>
   );
 }

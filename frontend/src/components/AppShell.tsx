@@ -2,9 +2,17 @@ import { useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Avatar, Tag } from "@douyinfe/semi-ui";
+import { useCommandPalette } from "../context/CommandPaletteContext";
 import { useDirtyContext } from "../context/DirtyContext";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
-import { IconBell, IconHome, IconSettings, IconUsers } from "./Icons";
+import {
+  IconBell,
+  IconHome,
+  IconPlus,
+  IconSearch,
+  IconSettings,
+  IconUsers,
+} from "./Icons";
 
 interface NavItem {
   to: string;
@@ -29,6 +37,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isDirty } = useDirtyContext();
+  const { open: openPalette } = useCommandPalette();
   const meta = PAGE_META[location.pathname] ?? PAGE_META["/"];
   const shellRef = useRef<HTMLDivElement>(null);
 
@@ -36,7 +45,7 @@ export function AppShell() {
     () => {
       if (prefersReducedMotion()) return;
       const targets = gsap.utils.toArray<HTMLElement>(
-        ".brand, .nav-item, .sidebar-footer, .topbar-heading, .topbar-actions",
+        ".brand, .nav-item, .sidebar-bottom, .topbar-heading, .topbar-actions",
         shellRef.current,
       );
       gsap.fromTo(
@@ -104,13 +113,23 @@ export function AppShell() {
           ))}
         </nav>
 
-        <div className="sidebar-footer">
-          <div className="sidebar-footer-title">
-            <span className="status-dot" />
-            Phase 1 · 界面骨架
-          </div>
-          <div className="sidebar-footer-desc">
-            设置数据保存在浏览器 localStorage，不调用后端 API。
+        <div className="sidebar-bottom">
+          <button
+            type="button"
+            className="new-screening-btn"
+            onClick={() => navigate("/candidates")}
+          >
+            <IconPlus size={15} />
+            <span>开始新筛选</span>
+          </button>
+          <div className="sidebar-footer">
+            <div className="sidebar-footer-title">
+              <span className="status-dot" />
+              本地模式 · Phase 1
+            </div>
+            <div className="sidebar-footer-desc">
+              设置保存在浏览器 localStorage，不调用后端 API。
+            </div>
           </div>
         </div>
       </aside>
@@ -123,6 +142,11 @@ export function AppShell() {
             <span className="topbar-sub">{meta.subtitle}</span>
           </div>
           <div className="topbar-actions">
+            <button type="button" className="command-trigger" onClick={openPalette}>
+              <IconSearch size={14} />
+              <span>搜索或跳转</span>
+              <kbd>⌘K</kbd>
+            </button>
             <Tag color="green" size="small" className="topbar-status">
               ● 本地模式
             </Tag>

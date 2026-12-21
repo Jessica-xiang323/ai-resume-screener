@@ -34,14 +34,16 @@
 
 `main.tsx` 入口顺序：`@douyinfe/semi-ui/react19-adapter` → `semi.min.css` → 全局样式 → `ConfigProvider` + `HashRouter`。
 
-## 设计方向
+## 设计方向（Apple HIG × Linear × DeepTutor 融合）
 
-- 采用 **Apple 设计语言**：`#f5f5f7` 浅灰画布、半透明毛玻璃侧栏/顶栏、SF 字体栈、大号紧排标题、克制的分隔线与留白。
-- **不使用卡片套卡片**：每个内容区只保留一层白色分组容器，内部全部采用扁平列表行 + 细分隔线（统计组、候选人行、流水线步骤、岗位概览、连接器列表均为行式布局）。
-- 品牌标识使用根目录 `logo.png`（已复制到 `frontend/public/logo.png`），用于侧栏品牌、页面 favicon。
-- 强调色：Apple 蓝 `#0071e3` 作为主操作与选中态，辅以橙/绿/紫状态色；按钮圆角 10px、系统控件观感、标签小圆角。
-- 设置页 Tab 采用 iOS 分段控件样式；底部保存栏为半透明悬浮毛玻璃条。
-- 统一设计 token 定义在 `frontend/src/styles/app.css`，并对 Semi 组件做 Apple 化样式覆写。
+- **整体基调**：暖白纸感 `#faf9f6` 画布 + 米色侧栏 `#f4f2ec`，SF 字体栈，衬线大标题（New York / Songti SC），单一蓝色 `#0071e3` 强调，橙色作为品牌暖色点缀，继续使用根目录 `logo.png`。
+- **工作台**：采用 DeepTutor / Claude 式大留白布局——居中衬线问候语、超大圆角命令输入框（点击打开命令面板）、快捷模式 chips、扁平指标行与待审核候选人列表，不再使用卡片堆叠。
+- **候选人页**：采用 Linear 高密度中后台风格——单层白色表格面板、紧凑行高、搜索 + 状态下拉筛选、分数排序；点击查看从右侧滑出详情抽屉（Drawer），底部带通过 / 人才池 / 淘汰演示操作。
+- **设置页**：采用 macOS System Settings 布局——左侧设置分类列表（硬筛规则 / 软筛权重 / 标签体系 / 外部集成），右侧分组设置行（左标签说明 + 右控件），平板窄屏自动折成横向分类；底部为毛玻璃保存栏。
+- **命令面板**：支持 `⌘K` / `Ctrl+K` 打开 Spotlight / Linear 风格命令面板，可搜索跳转工作台、候选人、设置及占位动作，支持 ↑↓/Enter/Esc；顶栏保留“搜索或跳转”入口。
+- **动效**：GSAP 页面入场、滚动显现、数字滚动、表格行交错、详情抽屉滑入、命令面板缩放淡入；全部遵循 `prefers-reduced-motion`。
+- **参考图**：`docs/references/deeptutor-overview.png`。
+- 统一设计 token 定义在 `frontend/src/styles/app.css`，并对 Semi 组件做融合风格覆写。
 
 ## 页面与路由
 

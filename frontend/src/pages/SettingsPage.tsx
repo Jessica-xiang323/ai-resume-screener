@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, TabPane, Tabs, Tag, Toast } from "@douyinfe/semi-ui";
-import { IconSave } from "../components/Icons";
+import type { ReactNode } from "react";
+import { Button, Tag, Toast } from "@douyinfe/semi-ui";
+import {
+  IconFilter,
+  IconPlug,
+  IconSave,
+  IconSliders,
+  IconTag,
+} from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
@@ -20,6 +27,20 @@ import {
   type SoftWeightsValues,
   type TagSchemaValues,
 } from "./settings/schema";
+
+interface SettingsNavItem {
+  key: SettingsTab;
+  label: string;
+  desc: string;
+  icon: ReactNode;
+}
+
+const SETTINGS_NAV: SettingsNavItem[] = [
+  { key: "hard", label: "硬筛规则", desc: "学历、年龄与工作年限", icon: <IconFilter size={16} /> },
+  { key: "weights", label: "软筛权重", desc: "维度权重与通过阈值", icon: <IconSliders size={16} /> },
+  { key: "tags", label: "标签体系", desc: "画像标签 schema", icon: <IconTag size={16} /> },
+  { key: "integrations", label: "外部集成", desc: "飞书 / Moka / 北森", icon: <IconPlug size={16} /> },
+];
 
 export function SettingsPage() {
   const [saved, setSaved] = useState<SettingsState>(() => loadSettings());
@@ -116,7 +137,8 @@ export function SettingsPage() {
           <div className="eyebrow">SETTINGS</div>
           <h1 className="page-title">设置</h1>
           <p className="page-desc">
-            调整硬筛规则、软筛权重、标签体系与外部集成占位配置。保存后写入当前浏览器的 localStorage，不调用后端 API。
+            调整硬筛规则、软筛权重、标签体系与外部集成占位配置。保存后写入当前浏览器的
+            localStorage，不调用后端 API。
           </p>
         </div>
         <Tag size="large" color={dirty ? "orange" : "green"}>
@@ -124,37 +146,44 @@ export function SettingsPage() {
         </Tag>
       </div>
 
-      <div className="panel settings-panel" ref={panelRef} data-reveal>
-        <Tabs
-          type="button"
-          activeKey={activeTab}
-          onChange={(key) => setActiveTab(key as SettingsTab)}
-          className="settings-tabs"
-        >
-          <TabPane itemKey="hard" tab="硬筛规则">
-            <div className="settings-pane" key={`hard-${formVersion}`}>
+      <div className="settings-layout" data-reveal>
+        <nav className="settings-nav" aria-label="设置分类">
+          <div className="settings-nav-label">设置</div>
+          {SETTINGS_NAV.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`settings-nav-item${activeTab === item.key ? " active" : ""}`}
+              onClick={() => setActiveTab(item.key)}
+            >
+              <span className="settings-nav-icon">{item.icon}</span>
+              <span className="settings-nav-copy">
+                <span className="settings-nav-title">{item.label}</span>
+                <span className="settings-nav-desc">{item.desc}</span>
+              </span>
+            </button>
+          ))}
+        </nav>
+
+        <div className="settings-content" ref={panelRef}>
+          <div className="settings-pane" key={`${activeTab}-${formVersion}`}>
+            {activeTab === "hard" && (
               <HardFilterForm values={draft.hardFilter} onChange={handleHardChange} />
-            </div>
-          </TabPane>
-          <TabPane itemKey="weights" tab="软筛权重">
-            <div className="settings-pane" key={`weights-${formVersion}`}>
+            )}
+            {activeTab === "weights" && (
               <SoftWeightsForm values={draft.softWeights} onChange={handleWeightsChange} />
-            </div>
-          </TabPane>
-          <TabPane itemKey="tags" tab="标签体系">
-            <div className="settings-pane" key={`tags-${formVersion}`}>
+            )}
+            {activeTab === "tags" && (
               <TagSchemaForm values={draft.tagSchema} onChange={handleTagsChange} />
-            </div>
-          </TabPane>
-          <TabPane itemKey="integrations" tab="外部集成">
-            <div className="settings-pane" key={`integrations-${formVersion}`}>
+            )}
+            {activeTab === "integrations" && (
               <IntegrationsForm
                 values={draft.integrations}
                 onChange={handleIntegrationsChange}
               />
-            </div>
-          </TabPane>
-        </Tabs>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="settings-save-bar">

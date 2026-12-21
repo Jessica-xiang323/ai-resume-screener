@@ -137,3 +137,32 @@ export function IconTrend(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function IconSliders(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+      <circle cx="15" cy="7" r="2" />
+      <circle cx="9" cy="17" r="2" />
+    </BaseIcon>
+  );
+}
+
+export function IconTag(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M3 12.5V4.5A1.5 1.5 0 0 1 4.5 3h8l8.5 8.5a1.5 1.5 0 0 1 0 2.1l-7.4 7.4a1.5 1.5 0 0 1-2.1 0L3 12.5Z" />
+      <circle cx="8" cy="8" r="1.2" />
+    </BaseIcon>
+  );
+}
+
+export function IconPlug(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M9 3v5M15 3v5" />
+      <path d="M6 8h12v3a6 6 0 0 1-12 0V8Z" />
+      <path d="M12 17v4" />
+    </BaseIcon>
+  );
+}
