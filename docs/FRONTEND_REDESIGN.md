@@ -13,16 +13,19 @@
 
 运行时依赖仅 5 个：`react`、`react-dom`、`react-router-dom`、`gsap`、`@gsap/react`。
 
-## 界面方向（DeepTutor × Apple HIG × Linear）
+## 界面方向（Apple 27 Golden Gate · Refined Liquid Glass）
 
-- 参考 `docs/references/deeptutor-overview.png` 的暖纸感与编辑感：`#f6f4ef` 暖白画布 + 顶部柔和暖色光晕、衬线展示字体（New York / Songti SC）用于大标题与欢迎语、居中 Hero、充足留白。
-- Apple HIG 材质与细节：`#fffdf9` 暖白表面、20px 圆角卡片、细暖灰分隔线、半透明毛玻璃顶栏、系统蓝仅用于焦点环与语义提示。
-- Linear 的克制控件：主按钮改为墨黑胶囊（`#1c1a17`），次要按钮为暖白描边，文字链接/轻操作使用陶土色 `#a45d38`，整体不再使用通用 SaaS 蓝白配色。
-- 顶部三栏平衡导航：品牌左、胶囊页签居中、⌘K 搜索右；去掉了侧栏、状态/通知/用户区等多余 chrome。
+- 遵循 Apple 27（iOS 27 / macOS 27 Golden Gate）对 Liquid Glass 的调整：更强背景扩散、更深的玻璃边缘与更亮的镜面高光、统一圆角、工具栏控件更清晰。
+- **功能层使用 Liquid Glass**：顶部悬浮玻璃工具栏（胶囊形、`backdrop-filter: blur(30px) saturate(190%)`、白色内高光 + 深色外边缘）、胶囊按钮、玻璃分段控件、玻璃抽屉与命令面板、玻璃 Toast。
+- **内容层使用标准材质**：环境壁纸上放置半透明暖白卡片（`blur(26px)`），避免所有表面都套玻璃导致层次混乱。
+- **环境壁纸**：`#eef2f8` 基底叠加蓝 / 粉 / 紫 / 青柔和光斑，缓慢漂移（`prefers-reduced-motion` 时停止），让玻璃的折射与扩散可见。
+- **25/27 图标与素材**：自研 SF Symbols 风格线性图标（1.7 圆角描边），激活页签使用系统蓝（对齐 macOS 27 侧栏图标恢复着色的方向）；Logo 装入多层高光玻璃 App Icon 容器，并作为工作台 Hero 主视觉。
+- **系统蓝主色**：主按钮为蓝色玻璃胶囊（顶部高光 + 深色底边 + 柔和投影），次按钮为透明玻璃胶囊；文字操作使用系统蓝。
+- **字体**：全部使用 SF Pro / 苹方系统字体栈（大标题 700、紧字距），不使用衬线体或第三方字体。
+- **可访问性**：`prefers-reduced-transparency: reduce` 时关闭模糊并使用不透明背景；`prefers-reduced-motion` 停止背景漂移。
+- 顶部三栏平衡导航：品牌左、玻璃胶囊页签（带图标）居中、⌘K 搜索右；不再使用侧栏。
 - 每个页面只保留一个主要动作；其余操作通过点击整行/整卡完成（例如点击候选人行审核、点击岗位卡片编辑）。
-- 自研组件（`src/ui/`）：`Button`、`Tag`、`TextField` / `TextArea`、`NumberField`、`Switch`、`Select`、`SegmentedControl`、`Table`、`toast`。
-- 自研交互组件：`Drawer`（右侧详情面板）、`CandidateDrawer`（候选人画像 + 审核）、`JobEditorDrawer`（岗位编辑）、`CommandPalette`（⌘K）。
-- 欢迎区为标准 Hero：暖色圆角图标 + 衬线大标题（如「晚上好，招聘官。」）+ 简短说明 + 单个墨黑胶囊主按钮，对齐 DeepTutor 的居中共鸣感。
+- 样式入口：`src/styles/app.css`（基础 token/组件）→ `workspace.css`（布局）→ `glass.css`（Apple 27 Liquid Glass 主题）。
 
 ## 页面与路由
 
@@ -35,7 +38,6 @@
 | `#/runs` | 筛选任务 `RunsPage` | 从岗位「开始筛选」或 ⌘K 进入；运行中轮询、任务详情抽屉与评估明细 |
 | `#/review` | 重定向 | 跳转到 `#/candidates?view=review` |
 | `#/jobs` | 重定向 | 跳转到 `#/`（岗位已并入工作台） |
-| `#/components` | 组件规范 `ComponentsPage` | 隐藏的设计系统展示页 |
 
 ## 后端 API 接入
 
@@ -72,11 +74,11 @@ frontend/src/
 │   ├── CandidatesPage.tsx
 │   ├── SettingsPage.tsx
 │   ├── ImportPage.tsx
-│   ├── RunsPage.tsx
-│   └── ComponentsPage.tsx
+│   └── RunsPage.tsx
 └── styles/
-    ├── app.css                 # Apple HIG token 与基础组件
-    └── workspace.css           # 页面、抽屉、设置、响应式
+    ├── app.css                 # 基础 token 与组件
+    ├── workspace.css           # 页面布局与响应式
+    └── glass.css               # Apple 27 Liquid Glass 主题
 ```
 
 ## 已知限制

@@ -11,7 +11,7 @@
 - **审核与人才池**：AI 只给建议；通过 / 淘汰 / 加入人才池必须人工确认，审核动作留痕
 - **飞书连接器**：官方 `lark-cli` 弹窗授权、自动创建多维表格（初筛通过跟进 / 人才池）、审核确认后幂等同步
 - **ATS 占位**：Moka / 北森 / 公司人才库仅预留适配器骨架与界面占位
-- **完整前端工作台**：DeepTutor × Apple HIG × Linear 暖纸编辑感界面（衬线标题、居中 Hero、墨黑主按钮），自研组件；顶部 3 个入口（工作台 / 候选人 / 设置）；岗位并入工作台，审核合并为候选人的「待审核」视图；设置只保留筛选分数、学历要求与飞书同步，不暴露版本/草稿/发布/DSL 等内部概念
+- **完整前端工作台**：Apple 27 Golden Gate 风格 Liquid Glass 界面（悬浮玻璃工具栏、环境壁纸、玻璃控件与抽屉、SF Symbols 风格自研图标），顶部 3 个入口（工作台 / 候选人 / 设置）；岗位并入工作台，审核合并为候选人的「待审核」视图；设置只保留筛选分数、学历要求与飞书同步，不暴露版本/草稿/发布/DSL 等内部概念
 
 ## 目录结构
 
@@ -48,10 +48,7 @@ npm run build                # 输出 dist/，可部署 GitHub Pages
 ## 文档
 
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — 架构、API、功能映射、验证记录与已知限制
-- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — 前端设计、路由、API 接入与配置校验说明
-- [`docs/REFERENCE_PROJECTS.md`](docs/REFERENCE_PROJECTS.md) — 已核实参考项目与 CDN 图标资源
-- [`docs/VTABLE_EVALUATION.md`](docs/VTABLE_EVALUATION.md) — 候选人表格性能方案评估
-- [`docs/ARCHITECTURE_REVIEW.md`](docs/ARCHITECTURE_REVIEW.md) — 后端工作流类型与有向图编排评审
+- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — Apple 27 Liquid Glass 界面、路由与 API 接入说明
 
 ## 数据说明
 

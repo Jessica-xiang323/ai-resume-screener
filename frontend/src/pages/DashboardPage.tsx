@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, Tag, toast } from "../ui";
-import { IconChevronRight, IconImport, IconPlus, IconSpark } from "../components/Icons";
+import { IconChevronRight, IconImport, IconPlus } from "../components/Icons";
 import { CountUp } from "../components/CountUp";
 import { CandidateDrawer } from "../components/CandidateDrawer";
 import { JobEditorDrawer } from "../components/JobEditorDrawer";
@@ -116,8 +116,8 @@ export function DashboardPage() {
   return (
     <div className="dashboard-app" ref={scopeRef}>
       <section className="dashboard-hero" data-reveal>
-        <span className="hero-mark" aria-hidden="true">
-          <IconSpark size={22} />
+        <span className="hero-mark app-icon" aria-hidden="true">
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="app-icon-img" />
         </span>
         <h1 className="page-title hero-title">{greeting()}，招聘官。</h1>
         <p className="page-desc hero-desc">

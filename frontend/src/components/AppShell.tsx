@@ -1,21 +1,22 @@
 import { useRef } from "react";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useCommandPalette } from "../context/CommandPaletteContext";
 import { useDirtyContext } from "../context/DirtyContext";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
-import { IconSearch } from "./Icons";
+import { IconHome, IconSearch, IconSettings, IconUsers } from "./Icons";
 
 interface NavTab {
   key: "home" | "candidates" | "settings";
   to: string;
   label: string;
+  icon: ReactNode;
 }
 
 const NAV_TABS: NavTab[] = [
-  { key: "home", to: "/", label: "工作台" },
-  { key: "candidates", to: "/candidates", label: "候选人" },
-  { key: "settings", to: "/settings", label: "设置" },
+  { key: "home", to: "/", label: "工作台", icon: <IconHome size={16} /> },
+  { key: "candidates", to: "/candidates", label: "候选人", icon: <IconUsers size={16} /> },
+  { key: "settings", to: "/settings", label: "设置", icon: <IconSettings size={16} /> },
 ];
 
 function activeTab(pathname: string): NavTab["key"] | null {
@@ -80,7 +81,7 @@ export function AppShell() {
             className="brand app-brand"
             onClick={(event) => navigateWithGuard("/", event)}
           >
-            <span className="brand-logo-wrap">
+            <span className="brand-logo-wrap app-icon">
               <img
                 src={`${import.meta.env.BASE_URL}logo.png`}
                 alt="AI 初筛工作台"
@@ -98,6 +99,7 @@ export function AppShell() {
                 className={`top-nav-item${currentTab === tab.key ? " active" : ""}`}
                 onClick={(event) => navigateWithGuard(tab.to, event)}
               >
+                <span className="top-nav-icon">{tab.icon}</span>
                 {tab.label}
               </Link>
             ))}

@@ -66,9 +66,12 @@ cd frontend && npm run typecheck && npm run build
 7. **ATS 占位与连接器（Phase 7）**
    - `GET /api/connectors`：飞书可用；Moka / 北森 / 公司人才库返回 `available=false`，界面显示「未接入」，适配器骨架见 `app/services/connectors.py`
 
-## 参考项目与 CDN 资源
+## 界面重做（2026-12-21，Apple 27 Golden Gate Liquid Glass）
 
-见 [`REFERENCE_PROJECTS.md`](./REFERENCE_PROJECTS.md)。
+- 查阅 Apple 27（iOS 27 / macOS 27 Golden Gate）Liquid Glass 调整：更强扩散、深色边缘与更亮镜面高光、统一圆角、工具栏清晰度；界面按“功能层玻璃 + 内容层标准材质”实现。
+- 新增 `src/styles/glass.css`：悬浮玻璃顶栏、环境光壁纸（prefers-reduced-motion 降级）、蓝色玻璃主按钮、玻璃输入/分段控件、玻璃抽屉与命令面板、无透明度降级。
+- 重绘自研图标为 SF Symbols 风格统一线性图标（1.7 描边），顶部页签加入图标且激活为系统蓝；Logo 使用玻璃 App Icon 容器并用于工作台 Hero。
+- 移除隐藏的组件规范页路由；`npm run typecheck`、`npm run build` 通过（69 modules，CSS 72KB / gzip 13.75KB，JS 437KB / gzip 144KB）。
 
 ## 界面重做（2026-12-21，去除版本概念与高级配置）
 
@@ -79,7 +82,7 @@ cd frontend && npm run typecheck && npm run build
 - 页面不再显示任何版本号（任务配置版本、简历解析器版本、岗位资料版本等标签均移除）。
 - 候选人列表列精简为：候选人 / 匹配分 / 画像标签 / 状态；岗位筛选仅在存在多个岗位时显示。
 - 验证：`npm run typecheck`、`npm run build` 通过（69 modules，JS 441KB / gzip 145KB）；后端 `pytest` 31 passed；浏览器确认工作台、候选人、设置新版界面正常。
-- 视觉落地（DeepTutor × Apple HIG × Linear）：暖纸画布 `#f6f4ef` + 顶部暖色光晕、衬线展示标题与居中 Hero（「晚上好，招聘官。」+ 单个墨黑胶囊「导入简历」）、墨黑主按钮、陶土色文字操作、暖白 20px 圆角卡片、暖色桌案表格与抽屉；设置页卡片标题改为衬线体，与 DeepTutor 参考图的安静编辑感一致。
+- 界面按 Apple 27 Golden Gate 的 Refined Liquid Glass 重做（详见上一节），替换此前的暖纸风格。
 
 ## 界面收敛（2026-12-21，简化复杂交互）
 

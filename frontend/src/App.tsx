@@ -4,7 +4,6 @@ import { CommandPalette } from "./components/CommandPalette";
 import { CommandPaletteProvider } from "./context/CommandPaletteContext";
 import { DirtyProvider } from "./context/DirtyContext";
 import { CandidatesPage } from "./pages/CandidatesPage";
-import { ComponentsPage } from "./pages/ComponentsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ImportPage } from "./pages/ImportPage";
 import { RunsPage } from "./pages/RunsPage";
@@ -24,7 +23,6 @@ export default function App() {
             <Route path="runs" element={<RunsPage />} />
             <Route path="jobs" element={<Navigate to="/" replace />} />
             <Route path="review" element={<Navigate to="/candidates?view=review" replace />} />
-            <Route path="components" element={<ComponentsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
