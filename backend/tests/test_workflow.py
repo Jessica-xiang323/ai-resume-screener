@@ -402,6 +402,49 @@ def test_api_config_and_connectors(db) -> None:
     assert client.post("/api/plugins/missing/actions/sync").status_code == 404
 
 
+def test_feishu_plugin_sync_action(db, job, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.plugins import registry
+
+    candidate = Candidate(name="插件同步候选人", phone="13600000000")
+    db.add(candidate)
+    db.flush()
+    outbox = SyncOutbox(
+        evaluation_id=1,
+        candidate_id=candidate.id,
+        job_id=job.id,
+        target_table="passed",
+        payload={"候选人": "插件同步候选人"},
+        status="pending",
+    )
+    db.add(outbox)
+    db.add(
+        ConnectorState(
+            name="feishu",
+            status="connected",
+            meta={
+                "base_token": "bascnPLUGIN",
+                "passed_table_id": "tblPASS",
+                "talent_table_id": "tblPOOL",
+            },
+        )
+    )
+    db.commit()
+    monkeypatch.setattr(
+        feishu,
+        "_run_cli",
+        lambda args, timeout=120: feishu.CliResult(0, '{"record_id": "recPlugin"}', ""),
+    )
+    result = registry.run_action(db, "feishu", "sync", {})
+    assert result["processed"] == 1
+    assert result["synced"] == 1
+    db.refresh(outbox)
+    assert outbox.status == "synced"
+    assert outbox.external_record_id == "recPlugin"
+    state = next(item for item in registry.list_plugins(db) if item["id"] == "feishu")
+    assert state["stats"]["synced"] == 1
+    assert state["stats"]["pending"] == 0
+
+
 def test_llm_key_is_encrypted_and_hidden(db, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
     credential_file = tmp_path / "llm_credentials.json"
     monkeypatch.setenv("LLM_CREDENTIALS_FILE", str(credential_file))

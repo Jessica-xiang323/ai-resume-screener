@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Button, NumberField, Select, Tag, TextField, toast } from "../ui";
 import { IconCheck, IconSave } from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
@@ -587,37 +587,42 @@ export function SettingsPage() {
             </div>
             {plugins.length > 0 ? (
               plugins.map((plugin) => (
-                <div className="plugin-row" key={plugin.id}>
-                  <div className="plugin-main">
-                    <span className="plugin-icon">
-                      <img src={plugin.icon} alt="" width={24} height={24} />
-                    </span>
-                    <div className="plugin-copy">
-                      <div className="plugin-title">
-                        <span className="setting-label">{plugin.name}</span>
-                        <span className="plugin-version">v{plugin.version}</span>
-                      </div>
-                      <div className="setting-hint">{plugin.description}</div>
-                      <div className={`plugin-stats${plugin.primary_action === "none" ? " is-muted" : ""}`}>
-                        {pluginStatusText(plugin)}
+                <Fragment key={plugin.id}>
+                  <div className="plugin-row">
+                    <div className="plugin-main">
+                      <span className="plugin-icon">
+                        <img src={plugin.icon} alt="" width={24} height={24} />
+                      </span>
+                      <div className="plugin-copy">
+                        <div className="plugin-title">
+                          <span className="setting-label">{plugin.name}</span>
+                          <span className="plugin-version">v{plugin.version}</span>
+                        </div>
+                        <div className="setting-hint">{plugin.description}</div>
+                        <div className={`plugin-stats${plugin.primary_action === "none" ? " is-muted" : ""}`}>
+                          {pluginStatusText(plugin)}
+                        </div>
                       </div>
                     </div>
+                    <div className="plugin-action">
+                      {plugin.primary_action !== "none" ? (
+                        <Button
+                          variant="primary"
+                          loading={pluginBusy === plugin.id}
+                          disabled={plugin.primary_disabled || pluginBusy !== null}
+                          onClick={() => void handlePluginAction(plugin)}
+                        >
+                          {plugin.primary_label}
+                        </Button>
+                      ) : (
+                        <Tag tone="orange">{plugin.primary_label}</Tag>
+                      )}
+                    </div>
                   </div>
-                  <div className="plugin-action">
-                    {plugin.primary_action !== "none" ? (
-                      <Button
-                        variant="primary"
-                        loading={pluginBusy === plugin.id}
-                        disabled={plugin.primary_disabled || pluginBusy !== null}
-                        onClick={() => void handlePluginAction(plugin)}
-                      >
-                        {plugin.primary_label}
-                      </Button>
-                    ) : (
-                      <Tag tone="orange">{plugin.primary_label}</Tag>
-                    )}
-                  </div>
-                </div>
+                  {plugin.last_error && plugin.primary_action !== "none" && (
+                    <div className="setting-error plugin-error">{plugin.last_error}</div>
+                  )}
+                </Fragment>
               ))
             ) : (
               <div className="setting-row">

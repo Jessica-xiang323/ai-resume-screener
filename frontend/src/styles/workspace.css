@@ -1274,6 +1274,10 @@
   margin-left: auto;
 }
 
+.plugin-error {
+  margin: -8px 0 14px;
+}
+
 .flow-link-row {
   display: flex;
   align-items: center;
