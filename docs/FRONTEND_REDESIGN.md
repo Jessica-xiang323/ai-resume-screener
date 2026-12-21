@@ -9,7 +9,19 @@
 | 组件库 | `@douyinfe/semi-ui`（React 19 adapter 在 `main.tsx` 第一行导入） |
 | 路由 | `react-router-dom` 的 `HashRouter` |
 | 表单校验 | React Hook Form + Zod（本地极简 Zod resolver，不引入 `@hookform/resolvers`） |
+| 动效 | GSAP + `@gsap/react`（`useGSAP` + `ScrollTrigger`） |
 | 表格方案 | Semi Table（分页）；评估结论暂不迁移 VTable，见 [`VTABLE_EVALUATION.md`](./VTABLE_EVALUATION.md) |
+
+### GSAP 交互效果
+
+- **页面入场**：`usePageAnimations` 对 `[data-reveal]` 区块做透明度 + 上移交错入场（0.55s `power3.out`，0.07s stagger）
+- **滚动显现**：`[data-scroll-reveal]` 通过 `ScrollTrigger.batch` 在进入视口时批量揭示（工作台下方区域）
+- **数字滚动**：`CountUp` 使用 GSAP tween 对工作台统计数字和优选匹配分做 0→目标值滚动（`power3.out`）
+- **表格行交错**：候选人筛选/搜索变化时 Semi Table 行做 0.35s 交错淡入
+- **弹窗详情**：候选人详情 Modal 内容及子项使用 `useGSAP` 作用域动画
+- **设置页**：切换 Tab / 重置表单时 pane 内容淡入上移；侧栏导航、顶栏、按钮/图标 hover/active 微交互
+- **降级**：所有 GSAP 动效在 `prefers-reduced-motion: reduce` 下跳过，CSS 亦禁用过渡动画
+- 所有 `useGSAP` 使用 scope 与自动 cleanup（revert），避免 React 卸载后的残留动画与 ScrollTrigger
 
 ### 依赖精简
 
@@ -18,7 +30,7 @@
 - `@douyinfe/semi-icons`（图标使用 `src/components/Icons.tsx` 内联 SVG）
 - `@hookform/resolvers`（使用 `src/pages/settings/resolver.ts` 的极简 Zod resolver）
 
-当前运行时依赖仅 6 个：`react`、`react-dom`、`react-router-dom`、`@douyinfe/semi-ui`、`react-hook-form`、`zod`。
+当前运行时依赖 8 个：`react`、`react-dom`、`react-router-dom`、`@douyinfe/semi-ui`、`react-hook-form`、`zod`、`gsap`、`@gsap/react`。
 
 `main.tsx` 入口顺序：`@douyinfe/semi-ui/react19-adapter` → `semi.min.css` → 全局样式 → `ConfigProvider` + `HashRouter`。
 
@@ -68,10 +80,13 @@ frontend/
 └── src/
     ├── main.tsx                # Semi React19 adapter + ConfigProvider + HashRouter
     ├── App.tsx                 # 路由表
-    ├── styles/app.css          # 设计 token 与样式
+    ├── styles/app.css          # 设计 token 与样式（Apple 风格）
     ├── context/DirtyContext.tsx
+    ├── lib/gsap.ts             # GSAP / ScrollTrigger / useGSAP 注册与降级检测
+    ├── hooks/usePageAnimations.ts
     ├── components/
-    │   ├── AppShell.tsx        # 侧栏 + 顶栏 + 离开确认
+    │   ├── AppShell.tsx        # 侧栏 + 顶栏 + 离开确认 + 入场动效
+    │   ├── CountUp.tsx         # 数字滚动组件
     │   └── Icons.tsx
     ├── data/mock.ts            # 静态 mock + 1000 行生成器
     └── pages/

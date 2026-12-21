@@ -1,7 +1,9 @@
+import { useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Avatar, Tag } from "@douyinfe/semi-ui";
 import { useDirtyContext } from "../context/DirtyContext";
+import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
 import { IconBell, IconHome, IconSettings, IconUsers } from "./Icons";
 
 interface NavItem {
@@ -28,6 +30,30 @@ export function AppShell() {
   const navigate = useNavigate();
   const { isDirty } = useDirtyContext();
   const meta = PAGE_META[location.pathname] ?? PAGE_META["/"];
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (prefersReducedMotion()) return;
+      const targets = gsap.utils.toArray<HTMLElement>(
+        ".brand, .nav-item, .sidebar-footer, .topbar-heading, .topbar-actions",
+        shellRef.current,
+      );
+      gsap.fromTo(
+        targets,
+        { autoAlpha: 0, y: 8 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.45,
+          ease: "power3.out",
+          stagger: 0.045,
+          clearProps: "opacity,visibility,transform",
+        },
+      );
+    },
+    { scope: shellRef },
+  );
 
   function navigateWithGuard(to: string, event: MouseEvent) {
     if (to === location.pathname) return;
@@ -43,7 +69,7 @@ export function AppShell() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" ref={shellRef}>
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-logo-wrap">

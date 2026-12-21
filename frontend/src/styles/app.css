@@ -1129,6 +1129,42 @@ textarea {
   border-radius: 10px;
   font-weight: 500;
   font-family: var(--font);
+  transition:
+    transform 0.16s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.semi-button:active {
+  transform: scale(0.97);
+}
+
+.nav-item .nav-icon {
+  transition: transform 0.2s ease;
+}
+
+.nav-item:hover .nav-icon,
+.nav-item.active .nav-icon {
+  transform: scale(1.08);
+}
+
+.icon-button {
+  transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.icon-button:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .semi-button-primary.semi-button-solid {

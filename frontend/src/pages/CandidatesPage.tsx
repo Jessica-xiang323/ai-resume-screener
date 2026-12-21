@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button, Input, Modal, Select, Table, Tag } from "@douyinfe/semi-ui";
 import { IconSearch } from "../components/Icons";
 import { mockCandidates, type CandidateRow, type CandidateStatus } from "../data/mock";
+import { usePageAnimations } from "../hooks/usePageAnimations";
+import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
 
 const STATUS_META: Record<CandidateStatus, { label: string; color: "green" | "orange" | "blue" | "grey" }> = {
   passed: { label: "通过", color: "green" },
@@ -22,6 +24,7 @@ export function CandidatesPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("all");
   const [active, setActive] = useState<CandidateRow | null>(null);
+  const scopeRef = usePageAnimations([status, search]);
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -118,8 +121,8 @@ export function CandidatesPage() {
   ];
 
   return (
-    <div className="candidates-page">
-      <div className="page-heading-row">
+    <div className="candidates-page" ref={scopeRef}>
+      <div className="page-heading-row" data-reveal>
         <div>
           <div className="eyebrow">CANDIDATES</div>
           <h1 className="page-title">候选人</h1>
@@ -141,7 +144,7 @@ export function CandidatesPage() {
         </div>
       </div>
 
-      <div className="panel table-panel">
+      <div className="panel table-panel" data-reveal>
         <div className="table-toolbar">
           <div className="table-toolbar-title">
             <h3>候选人列表</h3>
@@ -188,59 +191,101 @@ export function CandidatesPage() {
         footer={null}
         width={560}
       >
-        {active && (
-          <div className="candidate-modal">
-            <div className="candidate-modal-head">
-              <span
-                className="avatar-circle large"
-                style={{ backgroundColor: active.avatarColor }}
-              >
-                {active.initials}
-              </span>
-              <div>
-                <div className="highlight-name">{active.name}</div>
-                <div className="candidate-sub">
-                  {active.education} · {active.school} · {active.major}
-                </div>
-              </div>
-              <div className={`score-pill large ${scoreTone(active.matchScore)}`}>
-                <strong>{active.matchScore}</strong>
-                <span>/ 100</span>
-              </div>
-            </div>
-            <div className="modal-grid">
-              <div>
-                <span className="modal-label">应聘岗位</span>
-                <span>{active.jobTitle}</span>
-              </div>
-              <div>
-                <span className="modal-label">当前状态</span>
-                <Tag size="small" color={STATUS_META[active.status].color}>
-                  {STATUS_META[active.status].label}
-                </Tag>
-              </div>
-              <div>
-                <span className="modal-label">联系电话</span>
-                <span>{active.phone}</span>
-              </div>
-              <div>
-                <span className="modal-label">邮箱</span>
-                <span>{active.email}</span>
-              </div>
-            </div>
-            <div className="modal-tags">
-              <span className="modal-label">画像标签</span>
-              <div className="table-tags">
-                {active.tags.map((tag, index) => (
-                  <Tag key={tag} size="small" color={TAG_COLORS[index % TAG_COLORS.length]}>
-                    {tag}
-                  </Tag>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        {active && <CandidateModalContent candidate={active} />}
       </Modal>
+    </div>
+  );
+}
+
+function CandidateModalContent({ candidate }: { candidate: CandidateRow }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const root = ref.current;
+      if (!root || prefersReducedMotion()) return;
+      const parts = root.querySelectorAll<HTMLElement>(
+        ".candidate-modal-head > *, .modal-grid > div, .modal-tags",
+      );
+      gsap.fromTo(
+        root,
+        { autoAlpha: 0, y: 12, scale: 0.985 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.38,
+          ease: "power3.out",
+          clearProps: "opacity,visibility,transform",
+        },
+      );
+      gsap.fromTo(
+        parts,
+        { autoAlpha: 0, y: 8 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.3,
+          ease: "power2.out",
+          stagger: 0.035,
+          delay: 0.06,
+          clearProps: "opacity,visibility,transform",
+        },
+      );
+    },
+    { scope: ref },
+  );
+
+  return (
+    <div className="candidate-modal" ref={ref}>
+      <div className="candidate-modal-head">
+        <span
+          className="avatar-circle large"
+          style={{ backgroundColor: candidate.avatarColor }}
+        >
+          {candidate.initials}
+        </span>
+        <div>
+          <div className="highlight-name">{candidate.name}</div>
+          <div className="candidate-sub">
+            {candidate.education} · {candidate.school} · {candidate.major}
+          </div>
+        </div>
+        <div className={`score-pill large ${scoreTone(candidate.matchScore)}`}>
+          <strong>{candidate.matchScore}</strong>
+          <span>/ 100</span>
+        </div>
+      </div>
+      <div className="modal-grid">
+        <div>
+          <span className="modal-label">应聘岗位</span>
+          <span>{candidate.jobTitle}</span>
+        </div>
+        <div>
+          <span className="modal-label">当前状态</span>
+          <Tag size="small" color={STATUS_META[candidate.status].color}>
+            {STATUS_META[candidate.status].label}
+          </Tag>
+        </div>
+        <div>
+          <span className="modal-label">联系电话</span>
+          <span>{candidate.phone}</span>
+        </div>
+        <div>
+          <span className="modal-label">邮箱</span>
+          <span>{candidate.email}</span>
+        </div>
+      </div>
+      <div className="modal-tags">
+        <span className="modal-label">画像标签</span>
+        <div className="table-tags">
+          {candidate.tags.map((tag, index) => (
+            <Tag key={tag} size="small" color={TAG_COLORS[index % TAG_COLORS.length]}>
+              {tag}
+            </Tag>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

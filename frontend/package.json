@@ -11,6 +11,8 @@
   },
   "dependencies": {
     "@douyinfe/semi-ui": "^2.66.0",
+    "@gsap/react": "^2.1.2",
+    "gsap": "^3.15.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.54.0",

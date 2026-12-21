@@ -9,6 +9,8 @@ import {
   IconTrend,
   IconUsers,
 } from "../components/Icons";
+import { CountUp } from "../components/CountUp";
+import { usePageAnimations } from "../hooks/usePageAnimations";
 import { PIPELINE_STEPS, mockCandidates, mockJobs } from "../data/mock";
 
 const STATUS_META: Record<string, { label: string; color: "green" | "orange" | "blue" | "grey" }> = {
@@ -19,20 +21,21 @@ const STATUS_META: Record<string, { label: string; color: "green" | "orange" | "
 };
 
 const STATS = [
-  { label: "在招岗位", value: "3", hint: "本月新增 1 个岗位", delta: "+1", icon: <IconSpark size={15} />, tone: "blue" },
-  { label: "候选人总数", value: "128", hint: "近 7 天新增 24 份简历", delta: "+24", icon: <IconUsers size={15} />, tone: "orange" },
-  { label: "待审核评估", value: "12", hint: "其中 5 位为高匹配候选人", delta: "", icon: <IconFilter size={15} />, tone: "green" },
-  { label: "人才池", value: "9", hint: "优秀但暂不匹配当前岗位", delta: "", icon: <IconSpark size={15} />, tone: "purple" },
+  { label: "在招岗位", value: 3, hint: "本月新增 1 个岗位", delta: "+1", icon: <IconSpark size={15} />, tone: "blue" },
+  { label: "候选人总数", value: 128, hint: "近 7 天新增 24 份简历", delta: "+24", icon: <IconUsers size={15} />, tone: "orange" },
+  { label: "待审核评估", value: 12, hint: "其中 5 位为高匹配候选人", delta: "", icon: <IconFilter size={15} />, tone: "green" },
+  { label: "人才池", value: 9, hint: "优秀但暂不匹配当前岗位", delta: "", icon: <IconSpark size={15} />, tone: "purple" },
 ];
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const scopeRef = usePageAnimations();
   const pending = mockCandidates.filter((item) => item.status === "review").slice(0, 4);
   const highlight = mockCandidates[0];
 
   return (
-    <div className="dashboard">
-      <section className="welcome-row">
+    <div className="dashboard" ref={scopeRef}>
+      <section className="welcome-row" data-reveal>
         <div>
           <div className="eyebrow">工作台</div>
           <h1 className="page-title">把每一份简历，变成清晰的判断。</h1>
@@ -60,14 +63,16 @@ export function DashboardPage() {
         </div>
       </section>
 
-      <section className="group stat-group" aria-label="概览数据">
+      <section className="group stat-group" aria-label="概览数据" data-reveal>
         {STATS.map((item) => (
           <div className="stat-cell" key={item.label}>
             <div className="stat-label-row">
               <span className="stat-label">{item.label}</span>
               <span className={`stat-icon ${item.tone}`}>{item.icon}</span>
             </div>
-            <div className="stat-value">{item.value}</div>
+            <div className="stat-value">
+              <CountUp value={item.value} />
+            </div>
             <div className="stat-foot">
               {item.delta && (
                 <span className="stat-trend">
@@ -81,7 +86,7 @@ export function DashboardPage() {
       </section>
 
       <section className="dashboard-grid">
-        <div className="group">
+        <div className="group" data-reveal>
           <div className="group-head">
             <div>
               <h3>待审核候选人</h3>
@@ -132,7 +137,7 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="group">
+        <div className="group" data-reveal>
           <div className="group-head">
             <div>
               <h3>筛选流水线</h3>
@@ -159,7 +164,7 @@ export function DashboardPage() {
       </section>
 
       <section className="dashboard-grid lower-grid">
-        <div className="group">
+        <div className="group" data-scroll-reveal>
           <div className="group-head">
             <div>
               <h3>岗位概览</h3>
@@ -188,7 +193,7 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="group">
+        <div className="group" data-scroll-reveal>
           <div className="group-head">
             <div>
               <h3>本周优选</h3>
@@ -216,7 +221,7 @@ export function DashboardPage() {
               </div>
             </div>
             <div className="highlight-score">
-              <span>{highlight.matchScore}</span>
+              <CountUp value={highlight.matchScore} />
               <small>匹配分</small>
             </div>
           </div>

@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, TabPane, Tabs, Tag, Toast } from "@douyinfe/semi-ui";
 import { IconSave } from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
+import { usePageAnimations } from "../hooks/usePageAnimations";
+import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
 import { HardFilterForm } from "./settings/HardFilterForm";
 import { IntegrationsForm } from "./settings/IntegrationsForm";
 import { SoftWeightsForm } from "./settings/SoftWeightsForm";
@@ -25,6 +27,27 @@ export function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("hard");
   const [formVersion, setFormVersion] = useState(0);
   const { setDirty } = useDirtyContext();
+  const scopeRef = usePageAnimations();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      const pane = panelRef.current?.querySelector<HTMLElement>(".settings-pane");
+      if (!pane || prefersReducedMotion()) return;
+      gsap.fromTo(
+        pane,
+        { autoAlpha: 0, y: 10 },
+        {
+          autoAlpha: 1,
+          y: 0,
+          duration: 0.35,
+          ease: "power2.out",
+          clearProps: "opacity,visibility,transform",
+        },
+      );
+    },
+    { dependencies: [activeTab, formVersion], scope: panelRef },
+  );
 
   const dirty = useMemo(
     () => JSON.stringify(saved) !== JSON.stringify(draft),
@@ -87,8 +110,8 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="settings-page">
-      <div className="page-heading-row">
+    <div className="settings-page" ref={scopeRef}>
+      <div className="page-heading-row" data-reveal>
         <div>
           <div className="eyebrow">SETTINGS</div>
           <h1 className="page-title">设置</h1>
@@ -101,7 +124,7 @@ export function SettingsPage() {
         </Tag>
       </div>
 
-      <div className="panel settings-panel">
+      <div className="panel settings-panel" ref={panelRef} data-reveal>
         <Tabs
           type="button"
           activeKey={activeTab}
