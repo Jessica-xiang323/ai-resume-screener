@@ -615,7 +615,10 @@ def list_candidates(
         ev = latest_by_candidate.get(candidate.id)
         if job_id is not None and ev is None:
             continue
-        if view == "passed":
+        if view == "review":
+            if ev is None or ev.review_status != "pending":
+                continue
+        elif view == "passed":
             if ev is None or not (
                 ev.review_status == "approved"
                 or (ev.review_status == "pending" and ev.ai_decision == "passed")

@@ -283,6 +283,40 @@
   max-height: 60vh;
 }
 
+/* ---------- Simplified shell ---------- */
+
+.sidebar-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 10px 10px 2px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.review-row-button {
+  width: 100%;
+  border: none;
+  border-top: 1px solid var(--separator);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.review-row-button:hover {
+  background: #fafafd;
+}
+
+.row-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--text-4);
+}
+
 /* ---------- Dashboard additions ---------- */
 
 .job-progress-button {
@@ -290,6 +324,8 @@
   border: none;
   border-top: 1px solid var(--separator);
   background: transparent;
+  color: inherit;
+  font: inherit;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease;
@@ -297,6 +333,12 @@
 
 .job-progress-button:hover {
   background: #fafafd;
+}
+
+.job-progress-button .job-progress-meta,
+.job-progress-button .job-progress-foot,
+.job-progress-button .progress-track {
+  display: block;
 }
 
 .dashboard-more {
@@ -366,8 +408,27 @@
   color: var(--text-3);
 }
 
+.import-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.import-box .dropzone,
+.import-box .paste-panel {
+  width: 100%;
+}
+
+.import-box .dropzone {
+  min-height: 260px;
+}
+
 .paste-panel {
+  padding: 16px;
   border: 1px solid var(--separator);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .paste-form {

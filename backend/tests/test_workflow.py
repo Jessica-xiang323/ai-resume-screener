@@ -253,6 +253,13 @@ def test_run_review_and_feishu_sync(
     assert evaluation.ai_decision == "passed"
     assert evaluation.review_status == "pending"
 
+    from app.main import app
+
+    client = TestClient(app)
+    review_items = client.get("/api/candidates?view=review").json()["items"]
+    assert [item["name"] for item in review_items] == ["林小满"]
+    assert client.get("/api/candidates?view=review").status_code == 200
+
     # Approve -> outbox item queued; internal notes never included in payload.
     screening.review_evaluation(db, evaluation, "approve", "确认通过")
     outbox = db.query(SyncOutbox).first()

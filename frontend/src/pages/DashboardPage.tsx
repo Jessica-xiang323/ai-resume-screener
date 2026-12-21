@@ -1,18 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Button, Tag, toast } from "../ui";
-import { IconChevronRight, IconImport, IconPlus, IconSearch } from "../components/Icons";
+import { Button, Tag } from "../ui";
+import { IconChevronRight, IconImport } from "../components/Icons";
 import { CountUp } from "../components/CountUp";
 import { CandidateDrawer } from "../components/CandidateDrawer";
-import { useCommandPalette } from "../context/CommandPaletteContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
-import {
-  getDashboard,
-  getEvaluations,
-  getJobs,
-  getRuns,
-  reviewEvaluation,
-} from "../lib/api";
+import { getDashboard, getEvaluations, getJobs, getRuns } from "../lib/api";
 import type {
   DashboardData,
   Evaluation,
@@ -22,13 +15,10 @@ import type {
 import {
   avatarColor,
   decisionMeta,
-  describeSync,
   evalTagList,
   formatTime,
   getErrorMessage,
   initialOf,
-  reviewMeta,
-  statusLabel,
   tagTone,
 } from "../lib/format";
 
@@ -43,14 +33,12 @@ function greeting(): string {
 export function DashboardPage() {
   const navigate = useNavigate();
   const scopeRef = usePageAnimations();
-  const { open: openPalette } = useCommandPalette();
   const [summary, setSummary] = useState<DashboardData | null>(null);
   const [pending, setPending] = useState<Evaluation[]>([]);
   const [jobs, setJobs] = useState<JobRequirement[]>([]);
   const [runs, setRuns] = useState<ScreeningRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
   const [activeCandidate, setActiveCandidate] = useState<number | null>(null);
 
   const load = useCallback(async () => {
@@ -89,34 +77,18 @@ export function DashboardPage() {
     return map;
   }, [runs]);
 
-  async function decide(evaluation: Evaluation, action: "approve" | "talent_pool" | "reject") {
-    setBusyId(evaluation.id);
-    try {
-      const result = await reviewEvaluation(evaluation.id, action);
-      const name = result.evaluation.candidate?.name ?? "候选人";
-      toast.success(
-        `${name}：${reviewMeta(result.evaluation.review_status).label} · ${describeSync(result.sync)}`,
-      );
-      await load();
-    } catch (cause) {
-      toast.error(getErrorMessage(cause));
-    } finally {
-      setBusyId(null);
-    }
-  }
-
   const summaryCells = [
     { label: "候选人", value: summary?.candidates ?? 0, hint: `${summary?.resumes ?? 0} 份简历` },
-    { label: "待审核", value: summary?.pending_review ?? 0, hint: "AI 初筛后等待确认" },
+    { label: "待审核", value: summary?.pending_review ?? 0, hint: "等待人工确认" },
     {
       label: "人才池",
       value: summary?.talent_pool ?? 0,
       hint: `已同步飞书 ${summary?.synced_feishu ?? 0} 条`,
     },
     {
-      label: "筛选任务",
+      label: "运行中任务",
       value: summary?.active_runs ?? 0,
-      hint: `${summary?.active_runs ? "正在执行" : "当前无运行中任务"}`,
+      hint: summary?.active_runs ? "正在筛选" : "当前空闲",
     },
   ];
 
@@ -129,28 +101,18 @@ export function DashboardPage() {
           <p className="page-desc">
             {summary
               ? pending.length > 0
-                ? `${pending.length} 位候选人等待你的审核，${openJobs.length} 个岗位正在招聘。`
-                : `所有待审核候选人都已处理完成，${openJobs.length} 个岗位正在招聘。`
-              : "正在连接本地后端…"}
+                ? `${pending.length} 位候选人等待审核，点击即可查看画像并处理。`
+                : `${openJobs.length} 个岗位正在招聘，当前没有待审核候选人。`
+              : "正在加载…"}
           </p>
         </div>
         <div className="heading-actions">
-          <Button variant="secondary" icon={<IconSearch size={15} />} onClick={openPalette}>
-            搜索或跳转 <kbd>⌘K</kbd>
-          </Button>
           <Button
-            variant="secondary"
+            variant="primary"
             icon={<IconImport size={15} />}
             onClick={() => navigate("/import")}
           >
             导入简历
-          </Button>
-          <Button
-            variant="primary"
-            icon={<IconPlus size={15} />}
-            onClick={() => navigate("/jobs?new=1")}
-          >
-            新建岗位
           </Button>
         </div>
       </div>
@@ -179,13 +141,13 @@ export function DashboardPage() {
       <div className="dashboard-columns">
         <section className="inset-group" data-reveal>
           <div className="inset-group-head">
-            <h2>需要你审核</h2>
-            <Button variant="ghost" size="sm" onClick={() => navigate("/review")}>
-              审核队列 <IconChevronRight size={12} />
+            <h2>待审核</h2>
+            <Button variant="ghost" size="sm" onClick={() => navigate("/candidates?view=review")}>
+              查看全部 <IconChevronRight size={12} />
             </Button>
           </div>
           {loading && pending.length === 0 ? (
-            <div className="inset-empty">正在加载待审核候选人…</div>
+            <div className="inset-empty">正在加载…</div>
           ) : pending.length === 0 ? (
             <div className="inset-empty">没有待审核的候选人了</div>
           ) : (
@@ -195,60 +157,36 @@ export function DashboardPage() {
                 const name = candidate?.name || `候选人 #${evaluation.candidate_id}`;
                 const tags = evalTagList(evaluation);
                 return (
-                  <div className="review-row" key={evaluation.id}>
+                  <button
+                    type="button"
+                    className="review-row review-row-button"
+                    key={evaluation.id}
+                    onClick={() => setActiveCandidate(evaluation.candidate_id)}
+                  >
                     <span
                       className="avatar-circle"
                       style={{ backgroundColor: avatarColor(evaluation.candidate_id) }}
                     >
                       {initialOf(candidate?.name)}
                     </span>
-                    <button
-                      type="button"
-                      className="review-person"
-                      onClick={() => setActiveCandidate(evaluation.candidate_id)}
-                    >
+                    <span className="review-person">
                       <span className="review-name">{name}</span>
                       <span className="review-meta">
                         {evaluation.job_title ?? "未知岗位"} ·{" "}
                         {decisionMeta(evaluation.ai_decision).label} ·{" "}
                         {formatTime(evaluation.created_at)}
                       </span>
-                    </button>
-                    <div className="review-tags">
+                    </span>
+                    <span className="review-tags">
                       {tags.slice(0, 2).map((tag, index) => (
                         <Tag key={`${tag.dimension}-${tag.value}`} tone={tagTone(index)}>
                           {tag.value}
                         </Tag>
                       ))}
-                    </div>
+                    </span>
                     <span className="review-score">{evaluation.match_score ?? "—"}</span>
-                    <div className="review-actions">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        loading={busyId === evaluation.id}
-                        onClick={() => void decide(evaluation, "approve")}
-                      >
-                        通过
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={busyId === evaluation.id}
-                        onClick={() => void decide(evaluation, "talent_pool")}
-                      >
-                        人才池
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busyId === evaluation.id}
-                        onClick={() => void decide(evaluation, "reject")}
-                      >
-                        淘汰
-                      </Button>
-                    </div>
-                  </div>
+                    <IconChevronRight size={14} />
+                  </button>
                 );
               })}
             </div>
@@ -257,15 +195,13 @@ export function DashboardPage() {
 
         <section className="inset-group" data-reveal>
           <div className="inset-group-head">
-            <h2>岗位与进度</h2>
+            <h2>岗位与筛选</h2>
             <Button variant="ghost" size="sm" onClick={() => navigate("/jobs")}>
               管理岗位 <IconChevronRight size={12} />
             </Button>
           </div>
           {jobs.length === 0 && !loading ? (
-            <div className="inset-empty">
-              还没有岗位需求，前往岗位页创建第一个岗位。
-            </div>
+            <div className="inset-empty">还没有岗位，去「岗位」新建一个。</div>
           ) : (
             <div className="job-progress-list">
               {jobs.slice(0, 4).map((job) => {
@@ -281,23 +217,23 @@ export function DashboardPage() {
                     key={job.id}
                     onClick={() => navigate(run ? "/runs" : "/jobs")}
                   >
-                    <div className="job-progress-top">
+                    <span className="job-progress-top">
                       <span className="job-name">{job.title}</span>
                       <Tag tone={job.status === "open" ? "green" : "neutral"}>
-                        {statusLabel(job.status)}
+                        {job.status === "open" ? "招聘中" : job.status === "paused" ? "已暂停" : "已关闭"}
                       </Tag>
-                    </div>
-                    <div className="job-progress-meta">
-                      {job.business_unit || "未填写部门"} · {job.city || "不限城市"}
-                    </div>
-                    <div className="progress-track">
+                    </span>
+                    <span className="job-progress-meta">
+                      {job.business_unit || "未填部门"} · {job.city || "不限城市"}
+                    </span>
+                    <span className="progress-track">
                       <span style={{ width: `${percent}%` }} />
-                    </div>
-                    <div className="job-progress-foot">
+                    </span>
+                    <span className="job-progress-foot">
                       {run
-                        ? `最近任务 #${run.id} · ${statusLabel(run.status)} · ${passed} / ${total} 人进入跟进`
-                        : "尚未运行筛选任务"}
-                    </div>
+                        ? `最近任务 #${run.id} · ${passed} / ${total} 人进入后续`
+                        : "尚未开始筛选"}
+                    </span>
                   </button>
                 );
               })}
@@ -305,15 +241,6 @@ export function DashboardPage() {
           )}
         </section>
       </div>
-
-      {pending.length > 4 && (
-        <div className="dashboard-more" data-scroll-reveal>
-          <span>还有 {pending.length - 4} 位候选人等待审核</span>
-          <Button variant="ghost" size="sm" onClick={() => navigate("/review")}>
-            前往审核队列 <IconChevronRight size={12} />
-          </Button>
-        </div>
-      )}
 
       {activeCandidate !== null && (
         <CandidateDrawer

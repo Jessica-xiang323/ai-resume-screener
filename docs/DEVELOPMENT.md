@@ -3,7 +3,7 @@
 ## 架构总览
 
 - `backend/`：FastAPI + SQLAlchemy + SQLite（可通过 `DATABASE_URL` 切换 Postgres）+ OpenAI SDK 兼容接口。
-- `frontend/`：Vite 6 + React 19 + TypeScript + 自研 Apple HIG 组件 + HashRouter + GSAP；7 个工作区全部接入真实后端 API，详见 [`FRONTEND_REDESIGN.md`](./FRONTEND_REDESIGN.md)。
+- `frontend/`：Vite 6 + React 19 + TypeScript + 自研 Apple HIG 组件 + HashRouter + GSAP；4 个主入口（工作台 / 候选人 / 岗位 / 设置）全部接入真实后端 API，详见 [`FRONTEND_REDESIGN.md`](./FRONTEND_REDESIGN.md)。
 - `docs/`：开发说明、前端说明、参考项目与架构评审；旧 Next.js / Semi / Streamlit / mock 代码已清理。
 
 ## 本地启动
@@ -69,6 +69,17 @@ cd frontend && npm run typecheck && npm run build
 ## 参考项目与 CDN 资源
 
 见 [`REFERENCE_PROJECTS.md`](./REFERENCE_PROJECTS.md)。
+
+## 界面收敛（2026-12-21，简化复杂交互）
+
+- 侧栏从 7 项收敛为 4 个主入口：工作台 / 候选人 / 岗位 / 设置；移除侧栏新建按钮、顶栏状态/通知/用户信息，只保留 ⌘K 搜索。
+- 审核队列合并进候选人的「待审核」视图（后端 `GET /api/candidates?view=review`），`/review` 重定向到 `#/candidates?view=review`；审核操作统一在候选人抽屉内完成。
+- 工作台待审核列表改为整行点击，移除每行 3 个按钮；页面只保留一个「导入简历」主按钮。
+- 岗位列表移除刷新和行内编辑按钮（点击行即编辑），每行只保留「开始筛选」。
+- 导入页上传/粘贴改为 SegmentedControl 二选一；空导入任务列表不显示。
+- 设置页 8 个分类合并为 5 个（筛选规则 / 标签体系 / 模型与数据 / 飞书同步 / 版本历史），移除版本说明输入、放弃修改按钮与多余状态徽章，底部只保留「保存草稿 / 保存并发布」。
+- 删除 `ReviewPage.tsx`；⌘K 命令面板精简为 6 项常用入口。
+- 验证：`npm run typecheck`、`npm run build` 通过；后端 `pytest` 31 passed（新增 `view=review` 断言）。
 
 ## 验证记录（2026-12-21，完整产品前端接入）
 

@@ -134,32 +134,20 @@ export function JobsPage() {
     {
       key: "actions",
       header: "",
-      width: 190,
+      width: 110,
       align: "right",
       render: (job) => (
-        <div className="row-actions">
-          <Button
-            variant="primary"
-            size="sm"
-            loading={startingId === job.id}
-            onClick={(event) => {
-              event.stopPropagation();
-              void startRun(job);
-            }}
-          >
-            开始筛选
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={(event) => {
-              event.stopPropagation();
-              setEditing(job);
-            }}
-          >
-            编辑
-          </Button>
-        </div>
+        <Button
+          variant="primary"
+          size="sm"
+          loading={startingId === job.id}
+          onClick={(event) => {
+            event.stopPropagation();
+            void startRun(job);
+          }}
+        >
+          开始筛选
+        </Button>
       ),
     },
   ];
@@ -170,14 +158,9 @@ export function JobsPage() {
         <div>
           <div className="eyebrow">岗位需求</div>
           <h1 className="page-title">岗位需求</h1>
-          <p className="page-desc">
-            维护岗位 JD、结构化要求与岗位知识库，并基于当前已发布配置创建筛选任务。
-          </p>
+          <p className="page-desc">点击岗位可编辑 JD 与知识库；点击「开始筛选」创建任务。</p>
         </div>
         <div className="heading-actions">
-          <Button variant="secondary" onClick={() => void load()} loading={loading}>
-            刷新
-          </Button>
           <Button
             variant="primary"
             icon={<IconPlus size={15} />}
@@ -201,7 +184,7 @@ export function JobsPage() {
         <div className="table-toolbar">
           <div className="table-toolbar-left">
             <strong className="toolbar-title">岗位列表</strong>
-            <span className="muted-text">共 {jobs.length} 个岗位</span>
+            <span className="muted-text">{loading ? "加载中…" : `共 ${jobs.length} 个`}</span>
           </div>
         </div>
         <Table

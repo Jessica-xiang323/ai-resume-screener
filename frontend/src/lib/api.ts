@@ -394,7 +394,7 @@ export const reviewEvaluation = (id: number, action: string, note?: string) =>
   );
 
 export const getCandidates = (view: string, jobId?: number) => {
-  const query = new URLSearchParams({ view });
+  const query = new URLSearchParams({ view: view === "review" ? "review" : view });
   if (jobId !== undefined) query.set("job_id", String(jobId));
   return apiRequest<{ items: CandidateListItem[] }>(`/candidates?${query.toString()}`);
 };

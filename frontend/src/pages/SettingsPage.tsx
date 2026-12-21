@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Button, Tag, TextField, toast } from "../ui";
+import { Button, Tag, toast } from "../ui";
 import {
   IconCheckCircle,
   IconFilter,
-  IconList,
   IconPlug,
-  IconSave,
-  IconSliders,
   IconSpark,
   IconTag,
-  IconTrend,
 } from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
@@ -29,15 +25,7 @@ import { TagsSection } from "./settings/TagsSection";
 import { VersionsSection } from "./settings/VersionsSection";
 import { cloneConfig, parseJsonObject, validateConfigData } from "./settings/configSchema";
 
-type SettingsSection =
-  | "thresholds"
-  | "weights"
-  | "rubric"
-  | "hard"
-  | "tags"
-  | "model"
-  | "integrations"
-  | "versions";
+type SettingsSection = "rules" | "tags" | "model" | "integrations" | "versions";
 
 interface SettingsNavItem {
   key: SettingsSection;
@@ -47,14 +35,11 @@ interface SettingsNavItem {
 }
 
 const SETTINGS_NAV: SettingsNavItem[] = [
-  { key: "thresholds", label: "筛选阈值", desc: "通过线与人才池", icon: <IconSliders size={16} /> },
-  { key: "weights", label: "软筛权重", desc: "岗位匹配维度", icon: <IconTrend size={16} /> },
-  { key: "rubric", label: "质量 Rubric", desc: "通用质量评分项", icon: <IconList size={16} /> },
-  { key: "hard", label: "硬筛规则", desc: "规则组与条件 DSL", icon: <IconFilter size={16} /> },
+  { key: "rules", label: "筛选规则", desc: "阈值、权重、Rubric、硬筛", icon: <IconFilter size={16} /> },
   { key: "tags", label: "标签体系", desc: "画像维度与可选值", icon: <IconTag size={16} /> },
-  { key: "model", label: "模型与数据源", desc: "LLM、字段映射、开关", icon: <IconSpark size={16} /> },
-  { key: "integrations", label: "飞书与连接器", desc: "授权、建表、同步队列", icon: <IconPlug size={16} /> },
-  { key: "versions", label: "版本与审计", desc: "草稿、发布、回滚", icon: <IconCheckCircle size={16} /> },
+  { key: "model", label: "模型与数据", desc: "LLM、字段映射、开关", icon: <IconSpark size={16} /> },
+  { key: "integrations", label: "飞书同步", desc: "授权、建表、同步队列", icon: <IconPlug size={16} /> },
+  { key: "versions", label: "版本历史", desc: "草稿、发布、回滚", icon: <IconCheckCircle size={16} /> },
 ];
 
 function mappingTextOf(data: ConfigData): string {
@@ -62,13 +47,23 @@ function mappingTextOf(data: ConfigData): string {
 }
 
 function sectionForError(message: string): SettingsSection | null {
-  if (message.includes("硬筛")) return "hard";
   if (message.includes("标签")) return "tags";
-  if (message.includes("软筛")) return "weights";
-  if (message.includes("Rubric") || message.includes("质量评分")) return "rubric";
-  if (message.includes("阈值") || message.includes("人才池")) return "thresholds";
-  if (message.includes("LLM") || message.includes("字段映射") || message.includes("数据源")) {
+  if (
+    message.includes("LLM") ||
+    message.includes("字段映射") ||
+    message.includes("数据源")
+  ) {
     return "model";
+  }
+  if (
+    message.includes("阈值") ||
+    message.includes("人才池") ||
+    message.includes("权重") ||
+    message.includes("Rubric") ||
+    message.includes("质量评分") ||
+    message.includes("硬筛")
+  ) {
+    return "rules";
   }
   return null;
 }
@@ -78,8 +73,7 @@ export function SettingsPage() {
   const [draft, setDraft] = useState<ConfigData | null>(null);
   const [mappingText, setMappingText] = useState("");
   const [mappingError, setMappingError] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [active, setActive] = useState<SettingsSection>("thresholds");
+  const [active, setActive] = useState<SettingsSection>("rules");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState<"save" | "publish" | null>(null);
@@ -170,27 +164,19 @@ export function SettingsPage() {
     }
     setBusy(publish ? "publish" : "save");
     try {
-      const noteText = note.trim() || (publish && config?.draft ? config.draft.note : "");
+      const noteText = publish && config?.draft ? config.draft.note : "";
       await saveConfigDraft(data, noteText);
       if (publish) {
         await publishConfig(noteText);
-        toast.success("配置已保存并发布，新的筛选任务将使用该版本");
+        toast.success("已保存并发布，新筛选任务将使用此配置");
       } else {
-        toast.success("配置草稿已保存");
+        toast.success("草稿已保存");
       }
-      setNote("");
       applyConfig(await getConfig());
     } catch (cause) {
       toast.error(getErrorMessage(cause));
     } finally {
       setBusy(null);
-    }
-  }
-
-  function handleDiscard() {
-    if (config) {
-      applyConfig(config);
-      toast.info("已放弃未保存的修改");
     }
   }
 
@@ -209,30 +195,27 @@ export function SettingsPage() {
   function renderSection() {
     if (!config || !draft) return null;
     switch (active) {
-      case "thresholds":
-        return <ThresholdsSection value={draft} onChange={setDraft} />;
-      case "weights":
+      case "rules":
         return (
-          <WeightListSection
-            title="软筛权重"
-            description="按维度对候选人-岗位匹配度打 1-5 分，后端按权重计算 0-100 的匹配分；总权重无需等于 100。"
-            items={draft.soft_weights}
-            itemLabel="维度"
-            onChange={(items) => setDraft({ ...draft, soft_weights: items })}
-          />
+          <>
+            <ThresholdsSection value={draft} onChange={setDraft} />
+            <WeightListSection
+              title="软筛权重"
+              description="按维度对岗位匹配度打 1-5 分，后端按权重计算 0-100 的匹配分。"
+              items={draft.soft_weights}
+              itemLabel="维度"
+              onChange={(items) => setDraft({ ...draft, soft_weights: items })}
+            />
+            <WeightListSection
+              title="质量评分 Rubric"
+              description="与岗位无关的综合质量维度，用于人才池判断。"
+              items={draft.quality_rubric}
+              itemLabel="评分项"
+              onChange={(items) => setDraft({ ...draft, quality_rubric: items })}
+            />
+            <HardFilterSection value={draft} onChange={setDraft} />
+          </>
         );
-      case "rubric":
-        return (
-          <WeightListSection
-            title="质量评分 Rubric"
-            description="与具体岗位无关的候选人综合质量维度，用于人才池判断与横向比较。"
-            items={draft.quality_rubric}
-            itemLabel="评分项"
-            onChange={(items) => setDraft({ ...draft, quality_rubric: items })}
-          />
-        );
-      case "hard":
-        return <HardFilterSection value={draft} onChange={setDraft} />;
       case "tags":
         return <TagsSection value={draft} onChange={setDraft} />;
       case "model":
@@ -265,30 +248,22 @@ export function SettingsPage() {
     <div className="settings-page" ref={scopeRef}>
       <div className="page-heading-row" data-reveal>
         <div>
-          <div className="eyebrow">SETTINGS</div>
+          <div className="eyebrow">设置</div>
           <h1 className="page-title">设置</h1>
-          <p className="page-desc">
-            硬筛规则、软筛权重、质量 Rubric、标签体系、模型与飞书连接器均由后端版本化管理；发布后新的筛选任务立即生效。
-          </p>
+          <p className="page-desc">筛选规则、标签与飞书同步，保存并发布后对新筛选任务生效。</p>
         </div>
         {config && (
-          <div className="heading-badges settings-badges">
-            <Tag size="md" tone="green">
-              已发布 v{config.published.version}
-            </Tag>
-            {config.draft && (
-              <Tag size="md" tone="blue">
-                草稿 v{config.draft.version}
-              </Tag>
-            )}
-            <Tag size="md" tone={dirty ? "orange" : "neutral"}>
-              {dirty ? "有未保存修改" : "编辑区已同步"}
-            </Tag>
-          </div>
+          <Tag size="md" tone={dirty ? "orange" : config.draft ? "blue" : "green"}>
+            {dirty
+              ? "有未保存修改"
+              : config.draft
+                ? `草稿 v${config.draft.version} 待发布`
+                : `已发布 v${config.published.version}`}
+          </Tag>
         )}
       </div>
 
-      {loading && !config && <div className="state-panel">正在加载后端配置…</div>}
+      {loading && !config && <div className="state-panel">正在加载配置…</div>}
       {loadError && !config && (
         <div className="state-panel error">
           <span>无法加载配置：{loadError}</span>
@@ -331,27 +306,16 @@ export function SettingsPage() {
               <span className={`status-dot${dirty ? " dirty" : ""}`} />
               <span>
                 {dirty
-                  ? `相对 v${config.draft?.version ?? config.published.version} 有未保存修改`
+                  ? "修改尚未保存"
                   : config.draft
                     ? `草稿 v${config.draft.version} 已保存，尚未发布`
-                    : `当前与已发布 v${config.published.version} 一致`}
+                    : `与已发布 v${config.published.version} 一致`}
               </span>
-              <TextField
-                className="save-bar-note"
-                value={note}
-                onChange={setNote}
-                placeholder="版本说明（可选）"
-                aria-label="版本说明"
-              />
             </div>
             <div className="save-bar-actions">
-              <Button variant="ghost" size="lg" disabled={!dirty || busy !== null} onClick={handleDiscard}>
-                放弃修改
-              </Button>
               <Button
                 variant="secondary"
                 size="lg"
-                icon={<IconSave size={15} />}
                 loading={busy === "save"}
                 disabled={busy !== null || !dirty}
                 onClick={() => void saveDraftAndMaybePublish(false)}

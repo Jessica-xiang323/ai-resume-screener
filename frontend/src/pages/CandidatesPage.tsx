@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button, SegmentedControl, Select, Table, Tag, TextField } from "../ui";
 import type { TableColumn } from "../ui";
-import { IconChevronRight, IconSearch } from "../components/Icons";
+import { IconChevronRight, IconImport, IconSearch } from "../components/Icons";
 import { CandidateDrawer } from "../components/CandidateDrawer";
 import { usePageAnimations } from "../hooks/usePageAnimations";
 import { getCandidates, getJobs } from "../lib/api";
@@ -17,17 +18,24 @@ import {
   tagTone,
 } from "../lib/format";
 
-type CandidateView = "all" | "passed" | "talent_pool";
+type CandidateView = "review" | "all" | "passed" | "talent_pool";
 
 const VIEW_OPTIONS: { value: CandidateView; label: string }[] = [
+  { value: "review", label: "待审核" },
   { value: "all", label: "全部" },
   { value: "passed", label: "已通过" },
   { value: "talent_pool", label: "人才池" },
 ];
 
+function parseView(raw: string | null): CandidateView {
+  return raw === "review" || raw === "passed" || raw === "talent_pool" ? raw : "all";
+}
+
 export function CandidatesPage() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = parseView(searchParams.get("view"));
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<CandidateView>("all");
   const [jobId, setJobId] = useState("");
   const [items, setItems] = useState<CandidateListItem[]>([]);
   const [jobs, setJobs] = useState<JobRequirement[]>([]);
@@ -35,6 +43,16 @@ export function CandidatesPage() {
   const [error, setError] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<number | null>(null);
   const scopeRef = usePageAnimations([view, jobId, search]);
+
+  const setView = useCallback(
+    (next: CandidateView) => {
+      const params = new URLSearchParams(searchParams);
+      if (next === "all") params.delete("view");
+      else params.set("view", next);
+      setSearchParams(params, { replace: true });
+    },
+    [searchParams, setSearchParams],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -96,7 +114,7 @@ export function CandidatesPage() {
     {
       key: "contact",
       header: "联系方式",
-      width: 220,
+      width: 210,
       render: (record) => (
         <div>
           <div className="edu-degree">{record.phone || "未留电话"}</div>
@@ -107,7 +125,7 @@ export function CandidatesPage() {
     {
       key: "match",
       header: "匹配分",
-      width: 120,
+      width: 110,
       sortValue: (record) => record.latest_evaluation?.match_score ?? -1,
       render: (record) => {
         const score = record.latest_evaluation?.match_score;
@@ -122,7 +140,7 @@ export function CandidatesPage() {
     {
       key: "quality",
       header: "质量分",
-      width: 100,
+      width: 90,
       sortValue: (record) => record.latest_evaluation?.quality_score ?? -1,
       render: (record) => (
         <span className="quality-score">{record.latest_evaluation?.quality_score ?? "—"}</span>
@@ -149,7 +167,7 @@ export function CandidatesPage() {
     {
       key: "status",
       header: "状态",
-      width: 170,
+      width: 160,
       render: (record) => {
         const evaluation = record.latest_evaluation;
         if (!evaluation) return <span className="muted-text">未筛选</span>;
@@ -166,21 +184,14 @@ export function CandidatesPage() {
       },
     },
     {
-      key: "actions",
+      key: "chevron",
       header: "",
-      width: 76,
+      width: 36,
       align: "right",
-      render: (record) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={(event) => {
-            event.stopPropagation();
-            setActiveId(record.id);
-          }}
-        >
-          查看 <IconChevronRight size={12} />
-        </Button>
+      render: () => (
+        <span className="row-chevron" aria-hidden="true">
+          <IconChevronRight size={14} />
+        </span>
       ),
     },
   ];
@@ -191,27 +202,16 @@ export function CandidatesPage() {
         <div>
           <div className="eyebrow">候选人</div>
           <h1 className="page-title">候选人</h1>
-          <p className="page-desc">
-            浏览候选人评估结果、匹配分数与画像标签，点击任意一行查看完整证据与面试追问。
-          </p>
+          <p className="page-desc">点击候选人查看评估证据并直接完成审核。</p>
         </div>
-        <div className="heading-badges">
-          <div className="mini-stat">
-            <span className="mini-stat-value">{rows.length}</span>
-            <span className="mini-stat-label">当前列表</span>
-          </div>
-          <div className="mini-stat">
-            <span className="mini-stat-value">
-              {items.filter((item) => item.latest_evaluation?.review_status === "approved").length}
-            </span>
-            <span className="mini-stat-label">已通过</span>
-          </div>
-          <div className="mini-stat">
-            <span className="mini-stat-value">
-              {items.filter((item) => item.latest_evaluation?.review_status === "pending").length}
-            </span>
-            <span className="mini-stat-label">待审核</span>
-          </div>
+        <div className="heading-actions">
+          <Button
+            variant="secondary"
+            icon={<IconImport size={15} />}
+            onClick={() => navigate("/import")}
+          >
+            导入简历
+          </Button>
         </div>
       </div>
 
@@ -236,13 +236,13 @@ export function CandidatesPage() {
             />
           </div>
           <div className="table-toolbar-right">
-            {loading && <span className="muted-text">加载中…</span>}
+            <span className="muted-text">{loading ? "加载中…" : `${rows.length} 位`}</span>
             <TextField
               className="table-search"
               value={search}
               onChange={setSearch}
               prefixIcon={<IconSearch size={15} />}
-              placeholder="搜索姓名、电话、邮箱或标签"
+              placeholder="搜索姓名、电话或标签"
               showClear
             />
           </div>
@@ -262,7 +262,13 @@ export function CandidatesPage() {
             rows={rows}
             rowKey={(row) => String(row.id)}
             onRowClick={(row) => setActiveId(row.id)}
-            empty={loading ? "正在加载候选人…" : "没有符合条件的候选人"}
+            empty={
+              loading
+                ? "正在加载候选人…"
+                : view === "review"
+                  ? "没有待审核候选人"
+                  : "没有符合条件的候选人"
+            }
           />
         )}
       </div>

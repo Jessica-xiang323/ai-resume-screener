@@ -228,9 +228,7 @@ export function RunsPage() {
         <div>
           <div className="eyebrow">筛选任务</div>
           <h1 className="page-title">筛选任务</h1>
-          <p className="page-desc">
-            对全部已解析简历按岗位运行硬筛、软筛与质量评估；任务在后台执行，页面会自动刷新状态。
-          </p>
+          <p className="page-desc">选择岗位开始筛选，任务在后台执行并自动更新。</p>
         </div>
         <div className="heading-actions">
           <Select
@@ -433,14 +431,9 @@ function RunDetailDrawer({ runId, jobTitle, onClose, onOpenCandidate }: RunDetai
       ariaLabel={`筛选任务 #${runId} 详情`}
       footer={
         run ? (
-          <>
-            <Button variant="secondary" size="sm" loading={loading} onClick={() => void load()}>
-              刷新
-            </Button>
-            <Tag tone={runStatusTone(run.status)} size="md">
-              {statusLabel(run.status)}
-            </Tag>
-          </>
+          <Tag tone={runStatusTone(run.status)} size="md">
+            {statusLabel(run.status)}
+          </Tag>
         ) : null
       }
     >

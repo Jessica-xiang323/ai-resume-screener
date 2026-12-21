@@ -29,6 +29,7 @@ export function ImportPage() {
   const [resumes, setResumes] = useState<ResumeListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"upload" | "paste">("upload");
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [pasteName, setPasteName] = useState("粘贴简历");
@@ -227,18 +228,8 @@ export function ImportPage() {
           <div className="eyebrow">简历导入</div>
           <h1 className="page-title">导入简历</h1>
           <p className="page-desc">
-            上传 PDF / DOCX / TXT 或粘贴简历文本，后台会转为 Markdown 并抽取证据结构化 JSON；重复文件会自动识别。
+            上传 PDF / DOCX / TXT 或粘贴文本，解析后可查看 Markdown 与结构化信息。
           </p>
-        </div>
-        <div className="heading-badges">
-          <div className="mini-stat">
-            <span className="mini-stat-value">{importJobs.length}</span>
-            <span className="mini-stat-label">导入任务</span>
-          </div>
-          <div className="mini-stat">
-            <span className="mini-stat-value">{resumes.length}</span>
-            <span className="mini-stat-label">已解析简历</span>
-          </div>
         </div>
       </div>
 
@@ -251,95 +242,105 @@ export function ImportPage() {
         </div>
       )}
 
-      <div className="import-grid">
-        <section
-          className={`dropzone${dragOver ? " is-over" : ""}`}
-          data-reveal
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={handleDrop}
-        >
-          <span className="dropzone-icon">
-            <IconImport size={24} />
-          </span>
-          <h2>拖拽简历到这里</h2>
-          <p>支持 .pdf / .docx / .txt，可一次选择多个文件；扫描版 PDF 暂不支持 OCR。</p>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            name="resumes"
-            accept=".pdf,.docx,.txt"
-            className="visually-hidden"
-            aria-label="选择简历文件"
-            onChange={handleFileInput}
-          />
-          <Button
-            variant="primary"
-            loading={uploading}
-            icon={<IconImport size={15} />}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            选择文件
-          </Button>
-        </section>
+      <div className="import-box" data-reveal>
+        <SegmentedControl
+          options={[
+            { value: "upload", label: "上传文件" },
+            { value: "paste", label: "粘贴文本" },
+          ]}
+          value={mode}
+          onChange={setMode}
+          ariaLabel="导入方式"
+        />
 
-        <section className="panel paste-panel" data-reveal>
-          <div className="form-section-head">
-            <h3>粘贴简历文本</h3>
-            <p>适合从聊天、邮件或招聘网站复制的纯文本简历。</p>
-          </div>
-          <div className="paste-form">
-            <TextField
-              value={pasteName}
-              onChange={setPasteName}
-              placeholder="简历名称"
-              aria-label="简历名称"
+        {mode === "upload" ? (
+          <section
+            className={`dropzone${dragOver ? " is-over" : ""}`}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={handleDrop}
+          >
+            <span className="dropzone-icon">
+              <IconImport size={24} />
+            </span>
+            <h2>拖拽简历到这里</h2>
+            <p>支持 .pdf / .docx / .txt，可一次选择多个文件；扫描版 PDF 暂不支持 OCR。</p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              name="resumes"
+              accept=".pdf,.docx,.txt"
+              className="visually-hidden"
+              aria-label="选择简历文件"
+              onChange={handleFileInput}
             />
-            <TextArea
-              value={pasteContent}
-              onChange={setPasteContent}
-              placeholder="粘贴简历正文…"
-              rows={7}
-              aria-label="简历文本"
-            />
-            <div className="form-actions-inline">
-              <Button
-                variant="secondary"
-                loading={pasting}
-                disabled={!pasteContent.trim()}
-                onClick={() => void handlePaste()}
-              >
-                解析粘贴简历
-              </Button>
+            <Button
+              variant="primary"
+              loading={uploading}
+              icon={<IconImport size={15} />}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              选择文件
+            </Button>
+          </section>
+        ) : (
+          <section className="paste-panel">
+            <div className="paste-form">
+              <TextField
+                value={pasteName}
+                onChange={setPasteName}
+                placeholder="简历名称"
+                aria-label="简历名称"
+              />
+              <TextArea
+                value={pasteContent}
+                onChange={setPasteContent}
+                placeholder="粘贴简历正文…"
+                rows={8}
+                aria-label="简历文本"
+              />
+              <div className="form-actions-inline">
+                <Button
+                  variant="primary"
+                  loading={pasting}
+                  disabled={!pasteContent.trim()}
+                  onClick={() => void handlePaste()}
+                >
+                  解析简历
+                </Button>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
       </div>
 
-      <section className="panel table-panel section-gap" data-reveal>
-        <div className="table-toolbar">
-          <div className="table-toolbar-left">
-            <strong className="toolbar-title">导入任务</strong>
-            {hasActiveJobs && <span className="muted-text">后台解析中，自动刷新…</span>}
+      {importJobs.length > 0 && (
+        <section className="panel table-panel section-gap" data-reveal>
+          <div className="table-toolbar">
+            <div className="table-toolbar-left">
+              <strong className="toolbar-title">本次导入</strong>
+              {hasActiveJobs && <span className="muted-text">解析中，自动刷新…</span>}
+            </div>
           </div>
-        </div>
-        <Table
-          ariaLabel="导入任务列表"
-          columns={jobColumns}
-          rows={importJobs}
-          rowKey={(job) => String(job.id)}
-          empty={loading ? "正在加载导入任务…" : "还没有导入记录"}
-        />
-      </section>
+          <Table
+            ariaLabel="导入任务列表"
+            columns={jobColumns}
+            rows={importJobs}
+            rowKey={(job) => String(job.id)}
+            empty={loading ? "正在加载…" : "暂无记录"}
+          />
+        </section>
+      )}
 
       <section className="panel table-panel section-gap" data-reveal>
         <div className="table-toolbar">
           <div className="table-toolbar-left">
             <strong className="toolbar-title">已解析简历</strong>
+            <span className="muted-text">{loading ? "加载中…" : `共 ${resumes.length} 份`}</span>
           </div>
         </div>
         <Table

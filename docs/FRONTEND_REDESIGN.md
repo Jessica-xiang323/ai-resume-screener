@@ -25,16 +25,18 @@
 
 ## 页面与路由（均接入真实后端）
 
+**主入口收敛为 4 个**：工作台 / 候选人 / 岗位 / 设置。审核队列合并为候选人的「待审核」视图，导入与筛选任务从对应页面进入，不再占用侧栏。
+
 | 路由 | 页面 | 真实能力 |
 | --- | --- | --- |
-| `#/` | 工作台 `DashboardPage` | `GET /dashboard` 统计、待审核列表行内通过/人才池/淘汰、`GET /runs` 最新任务进度、`GET /jobs` 岗位列表 |
-| `#/import` | 简历导入 `ImportPage` | 多文件拖拽/选择上传、任务轮询、粘贴文本解析、已解析简历列表、Markdown/结构化 JSON 抽屉查看 |
-| `#/jobs` | 岗位需求 `JobsPage` | 岗位列表、新建/编辑表单、AI 解析 JD 填充结构化 JSON、岗位知识库版本化添加、启动筛选任务 |
-| `#/runs` | 筛选任务 `RunsPage` | 选择岗位创建任务、运行中自动轮询、任务详情抽屉（统计、错误、评估明细）、打开候选人画像 |
-| `#/candidates` | 候选人 `CandidatesPage` | 全部/已通过/人才池视图、按岗位筛选、搜索、排序、真实候选人详情抽屉 |
-| `#/review` | 审核队列 `ReviewPage` | 待审核评估、按岗位筛选、通过/人才池/淘汰并展示飞书同步摘要 |
-| `#/settings` | 设置 `SettingsPage` | 版本化配置：阈值、软筛权重、质量 Rubric、硬筛规则 DSL、标签体系、LLM/数据源/字段映射、飞书连接器与同步队列、版本历史/回滚/审计 |
-| `#/components` | 组件规范 `ComponentsPage` | 自研组件与交互状态展示 |
+| `#/` | 工作台 `DashboardPage` | 4 项统计、待审核列表（整行点击打开详情抽屉审核）、岗位最近筛选进度；唯一年度主按钮「导入简历」 |
+| `#/candidates` | 候选人 `CandidatesPage` | 待审核 / 全部 / 已通过 / 人才池视图、按岗位筛选、搜索、排序；点击行打开候选人详情抽屉完成审核 |
+| `#/jobs` | 岗位 `JobsPage` | 岗位列表、点击行编辑、新建岗位、AI 解析 JD、岗位知识库、每行「开始筛选」 |
+| `#/settings` | 设置 `SettingsPage` | 5 个分类：筛选规则（阈值/权重/Rubric/硬筛）、标签体系、模型与数据、飞书同步、版本历史；底部仅「保存草稿 / 保存并发布」 |
+| `#/import` | 导入简历 `ImportPage` | 上传/粘贴二选一模式，已解析简历列表与 Markdown/JSON 抽屉查看 |
+| `#/runs` | 筛选任务 `RunsPage` | 选择岗位创建任务、运行中轮询、任务详情抽屉与评估明细 |
+| `#/review` | 重定向 | 跳转到 `#/candidates?view=review` |
+| `#/components` | 组件规范 `ComponentsPage` | 隐藏的设计系统展示页 |
 
 候选人详情抽屉（`CandidateDrawer`）展示：匹配分/质量分、AI 建议与人工审核状态、画像标签、硬筛逐条结果、岗位匹配维度（权重/评分/证据）、质量维度、建议面试追问、简历 Markdown，并可直接审核。
 
@@ -65,7 +67,7 @@
 ```text
 frontend/src/
 ├── main.tsx                    # app.css + workspace.css + HashRouter
-├── App.tsx                     # 路由表（8 个页面）
+├── App.tsx                     # 路由表（4 个主入口 + 导入/任务/组件页）
 ├── lib/
 │   ├── api.ts                  # 后端 API 客户端与类型
 │   ├── format.ts               # 标签/分数字段解析、状态文案、同步摘要
@@ -86,7 +88,6 @@ frontend/src/
 │   ├── JobsPage.tsx
 │   ├── RunsPage.tsx
 │   ├── CandidatesPage.tsx
-│   ├── ReviewPage.tsx
 │   ├── SettingsPage.tsx
 │   ├── ComponentsPage.tsx
 │   └── settings/
