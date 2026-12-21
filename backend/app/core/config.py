@@ -8,6 +8,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_ROOT = REPO_ROOT / "backend"
 
+PROVIDER_ENV_KEYS: dict[str, tuple[str, ...]] = {
+    "zhipu": ("zhipu_api_key",),
+    "openai": ("openai_api_key",),
+    "deepseek": ("deepseek_api_key",),
+    "qwen": ("qwen_api_key", "dashscope_api_key"),
+    "moonshot": ("moonshot_api_key",),
+}
+
 
 class Settings(BaseSettings):
     """Runtime configuration for the backend.
@@ -32,17 +40,37 @@ class Settings(BaseSettings):
     llm_api_key: str | None = None
     zhipu_api_key: str | None = None
     openai_api_key: str | None = None
+    deepseek_api_key: str | None = None
+    dashscope_api_key: str | None = None
+    qwen_api_key: str | None = None
+    moonshot_api_key: str | None = None
     llm_model: str = "glm-4-flash"
     llm_base_url: str = "https://open.bigmodel.cn/api/paas/v4/"
     llm_max_retries: int = 2
     llm_retry_interval: float = 2.0
 
-    def resolve_llm_api_key(self) -> str | None:
-        """Return the first configured API key from the supported env names."""
-        for candidate in (self.llm_api_key, self.zhipu_api_key, self.openai_api_key):
+    def resolve_llm_api_key(self, provider: str | None = None) -> str | None:
+        """Return the configured API key for ``provider`` (or any provider)."""
+        names: tuple[str, ...]
+        if provider:
+            names = (*PROVIDER_ENV_KEYS.get(provider.strip().lower(), ()), "llm_api_key")
+        else:
+            names = (
+                "llm_api_key",
+                *(name for group in PROVIDER_ENV_KEYS.values() for name in group),
+            )
+        for name in names:
+            candidate = getattr(self, name, None)
             if candidate and candidate.strip():
                 return candidate.strip()
         return None
+
+    def provider_api_key_status(self) -> dict[str, bool]:
+        """Availability of an API key for each supported cloud provider."""
+        return {
+            provider: bool(self.resolve_llm_api_key(provider))
+            for provider in PROVIDER_ENV_KEYS
+        }
 
 
 @lru_cache(maxsize=1)

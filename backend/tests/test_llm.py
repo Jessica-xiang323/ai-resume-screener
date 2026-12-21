@@ -85,19 +85,29 @@ def test_chat_json_uses_config_snapshot_model_and_base_url(
     captured: dict[str, Any] = {}
     fake = SimpleNamespace(chat=SimpleNamespace(completions=completions))
 
-    def fake_get_client(base_url: str | None = None) -> Any:
+    def fake_get_client(base_url: str | None = None, provider: str | None = None) -> Any:
         captured["base_url"] = base_url
+        captured["provider"] = provider
         return fake
 
     monkeypatch.setattr(llm, "get_client", fake_get_client)
     result = llm.chat_json(
         "system",
         "user",
-        llm_config={"model": "custom-model", "base_url": "https://example.test/v1"},
+        llm_config={"provider": "deepseek", "model": "custom-model", "base_url": "https://example.test/v1"},
     )
     assert result == {"ok": True}
-    assert captured["base_url"] == "https://example.test/v1"
+    assert captured == {"base_url": "https://example.test/v1", "provider": "deepseek"}
     assert completions.last_model == "custom-model"
+
+
+def test_resolve_llm_api_key_is_provider_specific(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(llm.settings, "llm_api_key", None)
+    monkeypatch.setattr(llm.settings, "deepseek_api_key", "deepseek-secret")
+    monkeypatch.setattr(llm.settings, "zhipu_api_key", None)
+    assert llm.settings.resolve_llm_api_key("deepseek") == "deepseek-secret"
+    assert llm.settings.resolve_llm_api_key("zhipu") is None
+    assert llm.settings.provider_api_key_status()["deepseek"] is True
 
 
 def test_get_client_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:

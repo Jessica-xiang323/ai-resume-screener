@@ -115,29 +115,27 @@ export function DashboardPage() {
 
   return (
     <div className="dashboard-app" ref={scopeRef}>
-      <section className="dashboard-hero" data-reveal>
-        <span className="hero-mark app-icon" aria-hidden="true">
-          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
-        </span>
-        <h1 className="page-title hero-title">{greeting()}，招聘官。</h1>
-        <p className="page-desc hero-desc">
-          {summary
-            ? pending.length > 0
-              ? `${pending.length} 位候选人等待审核，点击即可查看画像并处理。`
-              : "当前没有待审核候选人，可以导入简历或对岗位开始筛选。"
-            : "正在加载…"}
-        </p>
-        <div className="hero-actions">
+      <div className="page-heading-row" data-reveal>
+        <div>
+          <h1 className="page-title">{greeting()}，招聘官。</h1>
+          <p className="page-desc">
+            {summary
+              ? pending.length > 0
+                ? `${pending.length} 位候选人等待审核，点击即可查看画像并处理。`
+                : "当前没有待审核候选人，可以导入简历或对岗位开始筛选。"
+              : "正在加载…"}
+          </p>
+        </div>
+        <div className="heading-actions">
           <Button
             variant="primary"
-            size="lg"
             icon={<IconImport size={15} />}
             onClick={() => navigate("/import")}
           >
             导入简历
           </Button>
         </div>
-      </section>
+      </div>
 
       {error && (
         <div className="state-panel error" data-reveal>

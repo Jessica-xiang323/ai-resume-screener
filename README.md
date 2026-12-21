@@ -9,9 +9,9 @@
 - **岗位需求与知识资料**：JD 结构化表单、AI 解析填充、业务背景、看人偏好、内部私密笔记（仅作评分上下文，不进入导出/同步）、知识资料版本化
 - **三步筛选**：硬筛规则 DSL（缺失字段转待人工确认，不误杀）→ LLM 维度评分（附证据）+ 代码加权 0–100 → 岗位无关质量分与 schema 约束画像标签 + 面试追问
 - **审核与人才池**：AI 只给建议；通过 / 淘汰 / 加入人才池必须人工确认，审核动作留痕
-- **飞书连接器**：官方 `lark-cli` 弹窗授权、自动创建多维表格（初筛通过跟进 / 人才池）、审核确认后幂等同步
+- **飞书插件**：打包为可安装插件（`backend/app/plugins/feishu/plugin.json` + 运行时模块，`GET /api/plugins`）；官方 `lark-cli` 弹窗授权、自动创建多维表格（初筛通过跟进 / 人才池）、审核确认后幂等同步；界面使用官方 CDN 图标 `https://www.feishu.cn/favicon.ico`
 - **ATS 占位**：Moka / 北森 / 公司人才库仅预留适配器骨架与界面占位
-- **完整前端工作台**：Apple 27 Golden Gate 风格 Liquid Glass 界面（悬浮玻璃工具栏、环境壁纸、玻璃控件与抽屉、SF Symbols 风格自研图标），顶部 3 个入口（工作台 / 候选人 / 设置）；岗位并入工作台，审核合并为候选人的「待审核」视图；设置只保留筛选分数、学历要求与飞书同步，不暴露版本/草稿/发布/DSL 等内部概念
+- **完整前端工作台**：Apple HIG × Linear 风格（系统字体、`#f5f5f7` 画布、白色 1px 描边卡片、SF Symbols 风格自研图标、系统蓝主按钮、克制密度与清晰焦点态），顶部 3 个入口（工作台 / 候选人 / 设置）；岗位并入工作台，审核合并为候选人的「待审核」视图；设置含筛选标准、云端模型厂商预设（智谱/DeepSeek/OpenAI/通义千问/Kimi + CDN 厂商图标与模型下拉）与飞书插件
 
 ## 目录结构
 
@@ -47,7 +47,7 @@ npm run build                # 输出 dist/，可部署 GitHub Pages
 ## 文档
 
 - [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — 架构、API、功能映射、验证记录与已知限制
-- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — Apple 27 Liquid Glass 界面、路由与 API 接入说明
+- [`docs/FRONTEND_REDESIGN.md`](docs/FRONTEND_REDESIGN.md) — Apple HIG × Linear 界面、插件与 API 接入说明
 
 ## 数据说明
 

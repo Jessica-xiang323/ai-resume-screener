@@ -110,7 +110,13 @@ export interface ConfigResponse {
     detail: string;
     created_at: string;
   }>;
-  llm: { api_key_configured: boolean; model: string; base_url: string };
+  llm: {
+    api_key_configured: boolean;
+    provider: string;
+    api_keys: Record<string, boolean>;
+    model: string;
+    base_url: string;
+  };
 }
 
 export interface ImportJob {
@@ -250,44 +256,38 @@ export interface CandidateDetail {
   evaluations: Evaluation[];
 }
 
-export interface Connector {
+export interface PluginInfo {
   id: string;
   name: string;
-  available: boolean;
-  status: string;
+  version: string;
+  vendor?: string;
   description: string;
-  base_token?: string | null;
-  passed_table_id?: string | null;
-  talent_table_id?: string | null;
-}
-
-export interface FeishuStatus {
+  icon: string;
+  actions: string[];
+  enabled: boolean;
   installed: boolean;
   connected: boolean;
-  message: string;
-  output: string;
+  configured: boolean;
   connector_status: string;
-  meta: Record<string, unknown>;
-}
-
-export interface FeishuFlowResult {
-  url: string | null;
-  output: string;
-  pid?: number;
-  returncode?: number | null;
-}
-
-export interface SyncOutboxItem {
-  id: number;
-  evaluation_id: number;
-  candidate_id: number;
-  job_id: number;
-  target_table: string;
   status: string;
-  attempts: number;
+  meta: Record<string, unknown>;
+  stats: { pending: number; synced: number; failed: number };
+  primary_action: string;
+  primary_label: string;
+  primary_disabled: boolean;
   last_error: string | null;
-  external_record_id: string | null;
-  updated_at: string;
+}
+
+export interface PluginActionResult {
+  url?: string | null;
+  output?: string;
+  reused?: boolean;
+  disabled?: boolean;
+  processed?: number;
+  synced?: number;
+  failed?: number;
+  skipped?: number;
+  [key: string]: unknown;
 }
 
 export const getDashboard = () => apiRequest<DashboardData>("/dashboard");
@@ -399,32 +399,14 @@ export const getCandidates = (view: string, jobId?: number) => {
 
 export const getCandidate = (id: number) => apiRequest<CandidateDetail>(`/candidates/${id}`);
 
-export const getConnectors = () => apiRequest<Connector[]>("/connectors");
+export const getPlugins = () => apiRequest<PluginInfo[]>("/plugins");
 
-export const getFeishuStatus = () => apiRequest<FeishuStatus>("/feishu/status");
-
-export const feishuInit = () =>
-  apiRequest<FeishuFlowResult>("/feishu/init", { method: "POST" });
-
-export const feishuAuthStart = () =>
-  apiRequest<FeishuFlowResult>("/feishu/auth/start", { method: "POST" });
-
-export const feishuCreateBitable = (name: string) =>
-  apiRequest<{
-    status: string;
-    base_token: string;
-    passed_table_id: string | null;
-    talent_table_id: string | null;
-    reused?: boolean;
-  }>("/feishu/bitable", { method: "POST", body: JSON.stringify({ name }) });
-
-export const feishuSync = () =>
-  apiRequest<{
-    processed: number;
-    synced: number;
-    failed: number;
-    skipped: number;
-    disabled?: boolean;
-  }>("/feishu/sync", { method: "POST" });
-
-export const getFeishuOutbox = () => apiRequest<SyncOutboxItem[]>("/feishu/outbox");
+export const runPluginAction = (
+  pluginId: string,
+  action: string,
+  payload: Record<string, unknown> = {},
+) =>
+  apiRequest<PluginActionResult>(
+    `/plugins/${encodeURIComponent(pluginId)}/actions/${encodeURIComponent(action)}`,
+    { method: "POST", body: JSON.stringify({ payload }) },
+  );

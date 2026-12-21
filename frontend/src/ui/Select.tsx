@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { IconCheck, IconChevronDown } from "../components/Icons";
 
 export interface SelectOption {
@@ -27,12 +29,47 @@ export function Select({
   ariaLabel,
 }: SelectProps) {
   const [open, setOpen] = useState(false);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    function updatePosition() {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const estimatedHeight = Math.min(280, options.length * 42 + 12);
+      const openUp = rect.bottom + estimatedHeight + 12 > viewportHeight && rect.top > estimatedHeight;
+      const width = Math.min(Math.max(rect.width, 180), viewportWidth - 16);
+      setMenuStyle({
+        position: "fixed",
+        left: Math.min(Math.max(8, rect.left), viewportWidth - width - 8),
+        top: openUp ? undefined : rect.bottom + 6,
+        bottom: openUp ? viewportHeight - rect.top + 6 : undefined,
+        minWidth: rect.width,
+        width,
+        zIndex: 1000,
+      });
+    }
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+    };
+  }, [open, options.length]);
 
   useEffect(() => {
     if (!open) return undefined;
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
@@ -71,6 +108,7 @@ export function Select({
   return (
     <div className={`ui-select${className ? ` ${className}` : ""}`} ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
         className="ui-select-trigger"
         aria-haspopup="listbox"
@@ -85,26 +123,29 @@ export function Select({
           <IconChevronDown size={13} />
         </span>
       </button>
-      {open && (
-        <div className="ui-select-menu" role="listbox">
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="option"
-              aria-selected={isSelected(option.value)}
-              className={`ui-select-option${isSelected(option.value) ? " is-selected" : ""}`}
-              onClick={() => choose(option.value)}
-            >
-              <span className="ui-select-option-copy">
-                <span>{option.label}</span>
-                {option.hint && <small>{option.hint}</small>}
-              </span>
-              {isSelected(option.value) && <IconCheck size={14} />}
-            </button>
-          ))}
-        </div>
-      )}
+      {open &&
+        menuStyle &&
+        createPortal(
+          <div ref={menuRef} className="ui-select-menu" role="listbox" style={menuStyle}>
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                role="option"
+                aria-selected={isSelected(option.value)}
+                className={`ui-select-option${isSelected(option.value) ? " is-selected" : ""}`}
+                onClick={() => choose(option.value)}
+              >
+                <span className="ui-select-option-copy">
+                  <span>{option.label}</span>
+                  {option.hint && <small>{option.hint}</small>}
+                </span>
+                {isSelected(option.value) && <IconCheck size={14} />}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

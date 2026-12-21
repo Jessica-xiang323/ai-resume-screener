@@ -15,7 +15,7 @@ from openai.types.chat import ChatCompletion
 from app.core.config import settings
 
 _client: OpenAI | None = None
-_clients: dict[str, OpenAI] = {}
+_clients: dict[tuple[str, str], OpenAI] = {}
 
 
 def reset_client() -> None:
@@ -37,26 +37,28 @@ def _extract_text(resp: Any) -> str:
     return content
 
 
-def _build_client(base_url: str) -> OpenAI:
-    api_key = settings.resolve_llm_api_key()
+def _build_client(base_url: str, provider: str | None = None) -> OpenAI:
+    api_key = settings.resolve_llm_api_key(provider)
     if not api_key:
+        suffix = f"（{provider}）" if provider else ""
         raise RuntimeError(
-            "未检测到有效的 LLM API key，请在 .env 中配置 ZHIPU_API_KEY 或 OPENAI_API_KEY"
+            f"未检测到有效的 LLM API key{suffix}，请在 .env 中配置对应厂商的 API key"
         )
     return OpenAI(api_key=api_key, base_url=base_url)
 
 
-def get_client(base_url: str | None = None) -> OpenAI:
-    """Return a cached OpenAI client for the given base URL."""
+def get_client(base_url: str | None = None, provider: str | None = None) -> OpenAI:
+    """Return a cached OpenAI client for the given base URL and provider."""
     global _client
     url = (base_url or settings.llm_base_url).strip() or settings.llm_base_url
-    if not base_url or url == settings.llm_base_url:
+    if not base_url and provider is None:
         if _client is None:
             _client = _build_client(url)
         return _client
-    if url not in _clients:
-        _clients[url] = _build_client(url)
-    return _clients[url]
+    key = (url, (provider or "").strip().lower())
+    if key not in _clients:
+        _clients[key] = _build_client(url, provider)
+    return _clients[key]
 
 
 def chat_json(
@@ -72,7 +74,11 @@ def chat_json(
     config = llm_config or {}
     base_url = str(config.get("base_url") or "").strip() or None
     model = str(config.get("model") or settings.llm_model)
-    client = get_client(base_url) if base_url else get_client()
+    provider = str(config.get("provider") or "").strip() or None
+    if provider:
+        client = get_client(base_url, provider)
+    else:
+        client = get_client(base_url) if base_url else get_client()
     last_error: Exception | None = None
 
     for attempt in range(settings.llm_max_retries + 1):

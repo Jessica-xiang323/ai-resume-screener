@@ -64,7 +64,15 @@ cd frontend && npm run typecheck && npm run build
    - 凭据由 lark-cli 管理在系统钥匙串，本系统不保存飞书 token 明文
    - 使用前需安装 CLI：`npx @larksuite/cli@latest install`
 7. **ATS 占位与连接器（Phase 7）**
-   - `GET /api/connectors`：飞书可用；Moka / 北森 / 公司人才库返回 `available=false`，界面显示「未接入」，适配器骨架见 `app/services/connectors.py`
+   - `GET /api/connectors`：飞书可用；Moka / 北森 / 公司人才库返回 `available=false`，适配器骨架见 `app/services/connectors.py`；`GET /api/plugins` 为插件化后的飞书入口
+
+## 界面与插件重做（2026-12-22，Apple HIG × Linear）
+
+- 视觉改回 Apple HIG × Linear：`#f5f5f7` 画布、全宽毛玻璃顶栏、白色 1px 描边卡片、系统蓝按钮、8px 控件圆角、统一 28/34/38px 按钮高度与 4pt 间距；移除彩色环境壁纸、悬浮大胶囊与玻璃卡片。
+- `Select` 改为 Portal + fixed 定位，修复下拉菜单被后续卡片遮挡/裁剪的问题。
+- 飞书打包为插件：`backend/app/plugins/feishu/plugin.json` 声明名称/版本/官方 CDN 图标/动作，`plugin.py` 提供状态与动作；通用注册表 + `GET /api/plugins` + `POST /api/plugins/{id}/actions/{action}`；新增插件 API 测试。
+- 模型配置改为云端厂商预设选择（智谱/DeepSeek/OpenAI/通义千问/Kimi），厂商图标来自 jsDelivr `@lobehub/icons-static-svg@1.107.0` CDN，模型使用下拉选择；后端按厂商解析 `ZHIPU_API_KEY` / `DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `DASHSCOPE_API_KEY` / `MOONSHOT_API_KEY`，并返回各厂商 Key 配置状态。
+- 验证：前端 `npm run typecheck`、`npm run build` 通过；后端 `pytest` 32 passed。
 
 ## 界面重做（2026-12-21，Apple 27 Golden Gate Liquid Glass）
 

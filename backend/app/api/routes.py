@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db import SessionLocal, get_db
+from app.plugins import registry as plugin_registry
 from app.models import (
     Candidate,
     ConfigVersion,
@@ -87,6 +88,10 @@ class ReviewIn(BaseModel):
 
 class BitableIn(BaseModel):
     name: str = "AI 简历初筛"
+
+
+class PluginActionIn(BaseModel):
+    payload: dict[str, Any] = Field(default_factory=dict)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -348,6 +353,8 @@ def get_resume(document_id: int, db: Session = Depends(get_db)) -> dict[str, Any
 def get_config(db: Session = Depends(get_db)) -> dict[str, Any]:
     published = config_store.ensure_seed(db)
     draft = config_store.get_draft(db)
+    effective = (draft.data if draft else published.data).get("llm") or {}
+    provider = str(effective.get("provider") or "zhipu")
     return {
         "draft": _config_out(draft),
         "published": _config_out(published),
@@ -363,9 +370,11 @@ def get_config(db: Session = Depends(get_db)) -> dict[str, Any]:
             for audit in config_store.list_audits(db)
         ],
         "llm": {
-            "api_key_configured": bool(settings.resolve_llm_api_key()),
-            "model": settings.llm_model,
-            "base_url": settings.llm_base_url,
+            "api_key_configured": bool(settings.resolve_llm_api_key(provider)),
+            "provider": provider,
+            "api_keys": settings.provider_api_key_status(),
+            "model": str(effective.get("model") or settings.llm_model),
+            "base_url": str(effective.get("base_url") or settings.llm_base_url),
         },
     }
 
@@ -742,3 +751,28 @@ def feishu_outbox(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 @router.get("/connectors")
 def list_connectors(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return connectors.list_connectors(db)
+
+
+# ---------------- plugins ----------------
+
+
+@router.get("/plugins")
+def list_plugins(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return plugin_registry.list_plugins(db)
+
+
+@router.post("/plugins/{plugin_id}/actions/{action}")
+def run_plugin_action(
+    plugin_id: str,
+    action: str,
+    db: Session = Depends(get_db),
+    body: PluginActionIn | None = None,
+) -> dict[str, Any]:
+    try:
+        return plugin_registry.run_action(db, plugin_id, action, body.payload if body else {})
+    except plugin_registry.PluginNotFound as exc:
+        raise HTTPException(status_code=404, detail="插件不存在") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)[:500]) from exc

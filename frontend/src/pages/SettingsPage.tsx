@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, NumberField, Select, Tag, TextField, toast } from "../ui";
-import { FeishuIcon, IconSave } from "../components/Icons";
+import { Button, NumberField, Select, Tag, toast } from "../ui";
+import { IconCheck, IconSave } from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
 import {
-  feishuAuthStart,
-  feishuCreateBitable,
-  feishuSync,
   getConfig,
-  getFeishuOutbox,
-  getFeishuStatus,
+  getPlugins,
   publishConfig,
+  runPluginAction,
   saveConfigDraft,
 } from "../lib/api";
-import type { ConfigData, FeishuStatus, SyncOutboxItem } from "../lib/api";
+import type { ConfigData, PluginInfo } from "../lib/api";
 import { getErrorMessage } from "../lib/format";
+import {
+  CLOUD_PROVIDERS,
+  findProvider,
+  modelOptionsFor,
+  type CloudProvider,
+} from "../lib/providers";
 
 const DEGREE_OPTIONS = [
   { value: "none", label: "不限学历" },
@@ -91,20 +94,28 @@ function safeHttpUrl(url: string | null | undefined): string | null {
   }
 }
 
+function pluginStatusText(plugin: PluginInfo): string {
+  if (!plugin.enabled) return "插件已关闭";
+  if (!plugin.installed) return "未检测到 lark-cli，请先安装";
+  if (!plugin.connected) return "点击右侧按钮完成飞书授权";
+  if (!plugin.configured) return "下一步：创建「初筛通过跟进」和「人才池」两张表";
+  const failed = plugin.stats.failed > 0 ? ` · 失败 ${plugin.stats.failed} 条` : "";
+  return `待同步 ${plugin.stats.pending} 条 · 已同步 ${plugin.stats.synced} 条${failed}`;
+}
+
 export function SettingsPage() {
   const scopeRef = usePageAnimations();
   const { setDirty } = useDirtyContext();
   const [draft, setDraft] = useState<ConfigData | null>(null);
   const [baseline, setBaseline] = useState("");
+  const [apiKeys, setApiKeys] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [feishu, setFeishu] = useState<FeishuStatus | null>(null);
-  const [outbox, setOutbox] = useState<SyncOutboxItem[]>([]);
-  const [feishuBusy, setFeishuBusy] = useState<string | null>(null);
-  const [feishuError, setFeishuError] = useState<string | null>(null);
+  const [plugin, setPlugin] = useState<PluginInfo | null>(null);
+  const [pluginError, setPluginError] = useState<string | null>(null);
+  const [pluginBusy, setPluginBusy] = useState<string | null>(null);
   const [flowUrl, setFlowUrl] = useState<string | null>(null);
   const [authPending, setAuthPending] = useState(false);
 
@@ -119,7 +130,10 @@ export function SettingsPage() {
     setLoadError(null);
     try {
       const response = await getConfig();
-      setApiKeyConfigured(response.llm.api_key_configured);
+      setApiKeys({
+        ...response.llm.api_keys,
+        [response.llm.provider]: response.llm.api_key_configured,
+      });
       applyConfig(response.published.data);
     } catch (cause) {
       setLoadError(getErrorMessage(cause));
@@ -128,31 +142,30 @@ export function SettingsPage() {
     }
   }, [applyConfig]);
 
-  const loadFeishu = useCallback(async (silent = false) => {
+  const loadPlugins = useCallback(async (silent = false) => {
     try {
-      const [status, items] = await Promise.all([getFeishuStatus(), getFeishuOutbox()]);
-      setFeishu(status);
-      setOutbox(items);
-      setFeishuError(null);
+      const plugins = await getPlugins();
+      setPlugin(plugins.find((item) => item.id === "feishu") ?? plugins[0] ?? null);
+      setPluginError(null);
     } catch (cause) {
-      if (!silent) setFeishuError(getErrorMessage(cause));
+      if (!silent) setPluginError(getErrorMessage(cause));
     }
   }, []);
 
   useEffect(() => {
     void loadConfig();
-    void loadFeishu();
-  }, [loadConfig, loadFeishu]);
+    void loadPlugins();
+  }, [loadConfig, loadPlugins]);
 
   useEffect(() => {
     if (!authPending) return undefined;
-    const timer = window.setInterval(() => void loadFeishu(true), 2000);
+    const timer = window.setInterval(() => void loadPlugins(true), 2000);
     return () => window.clearInterval(timer);
-  }, [authPending, loadFeishu]);
+  }, [authPending, loadPlugins]);
 
   useEffect(() => {
-    if (feishu?.connected && authPending) setAuthPending(false);
-  }, [feishu?.connected, authPending]);
+    if (plugin?.connected && authPending) setAuthPending(false);
+  }, [plugin?.connected, authPending]);
 
   const dirty = draft !== null && JSON.stringify(draft) !== baseline;
 
@@ -175,6 +188,32 @@ export function SettingsPage() {
     setDraft((previous) => (previous ? { ...previous, ...partial } : previous));
   }
 
+  function selectProvider(provider: CloudProvider) {
+    setDraft((previous) =>
+      previous
+        ? {
+            ...previous,
+            llm: {
+              provider: provider.id,
+              model: provider.models[0].id,
+              base_url: provider.baseUrl,
+            },
+          }
+        : previous,
+    );
+  }
+
+  function selectModel(model: string) {
+    setDraft((previous) => {
+      if (!previous) return previous;
+      const provider = findProvider(previous.llm.provider);
+      return {
+        ...previous,
+        llm: { provider: provider.id, model, base_url: provider.baseUrl },
+      };
+    });
+  }
+
   async function handleSave() {
     if (!draft) return;
     const match = Number(draft.match_threshold);
@@ -187,28 +226,28 @@ export function SettingsPage() {
       toast.error("人才池最低质量分需为 0-100");
       return;
     }
-    if (!draft.llm.provider.trim() || !draft.llm.model.trim()) {
-      toast.error("请填写模型提供方与模型名称");
-      return;
-    }
-    if (!/^https?:\/\//.test(draft.llm.base_url.trim())) {
-      toast.error("接口地址需以 http:// 或 https:// 开头");
+    const provider = findProvider(draft.llm.provider);
+    if (!draft.llm.model.trim()) {
+      toast.error("请选择模型");
       return;
     }
     setSaving(true);
     try {
-      const payload = {
+      const payload: ConfigData = {
         ...draft,
         llm: {
-          provider: draft.llm.provider.trim(),
-          model: draft.llm.model.trim(),
-          base_url: draft.llm.base_url.trim(),
+          provider: provider.id,
+          model: draft.llm.model,
+          base_url: provider.baseUrl,
         },
       };
       await saveConfigDraft(payload, "保存设置");
       await publishConfig("保存设置");
       const response = await getConfig();
-      setApiKeyConfigured(response.llm.api_key_configured);
+      setApiKeys({
+        ...response.llm.api_keys,
+        [response.llm.provider]: response.llm.api_key_configured,
+      });
       applyConfig(response.published.data);
       toast.success("设置已保存");
     } catch (cause) {
@@ -218,81 +257,56 @@ export function SettingsPage() {
     }
   }
 
-  async function handleAuth() {
-    setFeishuBusy("auth");
-    setFeishuError(null);
+  async function handlePluginAction() {
+    if (!plugin || plugin.primary_action === "none") return;
+    const action = plugin.primary_action;
+    setPluginBusy(action);
+    setPluginError(null);
     try {
-      const result = await feishuAuthStart();
-      const url = safeHttpUrl(result.url);
-      setFlowUrl(url);
-      if (url) {
-        window.open(url, "_blank", "noopener,noreferrer");
-        toast.info("已打开飞书授权页，完成后状态会自动更新");
-      } else {
-        toast.info("授权流程已启动");
+      const result = await runPluginAction(
+        plugin.id,
+        action,
+        action === "create_table" ? { name: "AI 简历初筛" } : {},
+      );
+      if (action === "connect") {
+        const url = safeHttpUrl(result.url);
+        setFlowUrl(url);
+        if (url) {
+          window.open(url, "_blank", "noopener,noreferrer");
+          toast.info("已打开飞书授权页，完成后状态会自动更新");
+        } else {
+          toast.info("授权流程已启动");
+        }
+        setAuthPending(true);
+      } else if (action === "create_table") {
+        toast.success(result.reused ? "已存在同步表格" : "同步表格已创建");
+      } else if (action === "sync") {
+        if (result.disabled) toast.error("飞书插件已在配置中关闭");
+        else {
+          toast.success(
+            `已同步 ${result.synced ?? 0} 条${result.failed ? `，失败 ${result.failed} 条` : ""}`,
+          );
+        }
       }
-      setAuthPending(true);
+      await loadPlugins(true);
     } catch (cause) {
       const message = getErrorMessage(cause);
-      setFeishuError(message);
+      setPluginError(message);
       toast.error(message);
     } finally {
-      setFeishuBusy(null);
+      setPluginBusy(null);
     }
   }
 
-  async function handleCreateTable() {
-    setFeishuBusy("bitable");
-    setFeishuError(null);
-    try {
-      const result = await feishuCreateBitable("AI 简历初筛");
-      toast.success(result.reused ? "已存在同步表格" : "同步表格已创建");
-      await loadFeishu(true);
-    } catch (cause) {
-      const message = getErrorMessage(cause);
-      setFeishuError(message);
-      toast.error(message);
-    } finally {
-      setFeishuBusy(null);
-    }
-  }
-
-  async function handleSync() {
-    setFeishuBusy("sync");
-    setFeishuError(null);
-    try {
-      const result = await feishuSync();
-      if (result.disabled) {
-        toast.error("飞书同步已被关闭");
-      } else {
-        toast.success(
-          `已同步 ${result.synced} 条${result.failed ? `，失败 ${result.failed} 条` : ""}`,
-        );
-      }
-      await loadFeishu(true);
-    } catch (cause) {
-      const message = getErrorMessage(cause);
-      setFeishuError(message);
-      toast.error(message);
-    } finally {
-      setFeishuBusy(null);
-    }
-  }
-
-  const meta = feishu?.meta ?? {};
-  const configured = Boolean(meta.base_token && meta.passed_table_id && meta.talent_table_id);
-  const pendingCount = outbox.filter(
-    (item) => item.status === "pending" || item.status === "failed",
-  ).length;
-  const syncedCount = outbox.filter((item) => item.status === "synced").length;
-  const failedCount = outbox.filter((item) => item.status === "failed").length;
+  const provider = draft ? findProvider(draft.llm.provider) : CLOUD_PROVIDERS[0];
+  const apiKeyConfigured = Boolean(apiKeys[provider.id]);
 
   return (
     <div className="settings-page simple-settings" ref={scopeRef}>
       <div className="page-heading-row" data-reveal>
         <div>
           <h1 className="page-title">设置</h1>
-          <p className="page-desc">设置筛选标准、模型与飞书同步。</p>
+          <p className="page-desc">设置筛选标准、云端模型与插件。</p>
         </div>
         <div className="heading-actions">
           {dirty && <span className="save-hint">有未保存修改</span>}
@@ -381,48 +395,53 @@ export function SettingsPage() {
           <section className="settings-card">
             <div className="settings-card-head">
               <h2>模型配置</h2>
-              <p>用于简历解析、岗位匹配与面试追问生成；API Key 只保存在后端环境变量中。</p>
+              <p>选择云端模型厂商与模型；API Key 只保存在后端环境变量中。</p>
+            </div>
+            <div className="provider-grid" role="radiogroup" aria-label="云端模型厂商">
+              {CLOUD_PROVIDERS.map((item) => {
+                const selected = item.id === provider.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`provider-card${selected ? " is-selected" : ""}`}
+                    onClick={() => selectProvider(item)}
+                  >
+                    <span className="provider-icon">
+                      <img src={item.icon} alt="" width={22} height={22} loading="lazy" />
+                    </span>
+                    <span className="provider-copy">
+                      <span className="provider-name">{item.name}</span>
+                      <span className="provider-desc">{item.description}</span>
+                    </span>
+                    {selected && (
+                      <span className="provider-check" aria-hidden="true">
+                        <IconCheck size={13} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
             <div className="setting-row">
               <div>
-                <div className="setting-label">模型提供方</div>
-                <div className="setting-hint">例如 zhipu / openai / deepseek</div>
+                <div className="setting-label">模型</div>
+                <div className="setting-hint">选择 {provider.name} 的可用模型</div>
               </div>
-              <TextField
-                value={draft.llm.provider}
-                onChange={(value) => patch({ llm: { ...draft.llm, provider: value } })}
-                placeholder="zhipu"
-                aria-label="模型提供方"
-              />
-            </div>
-            <div className="setting-row">
-              <div>
-                <div className="setting-label">模型名称</div>
-                <div className="setting-hint">用于所有 AI 评估与结构化抽取</div>
-              </div>
-              <TextField
+              <Select
+                className="model-select"
+                ariaLabel="选择模型"
                 value={draft.llm.model}
-                onChange={(value) => patch({ llm: { ...draft.llm, model: value } })}
-                placeholder="glm-4-flash"
-                aria-label="模型名称"
-              />
-            </div>
-            <div className="setting-row">
-              <div>
-                <div className="setting-label">接口地址</div>
-                <div className="setting-hint">OpenAI 兼容接口的 Base URL</div>
-              </div>
-              <TextField
-                value={draft.llm.base_url}
-                onChange={(value) => patch({ llm: { ...draft.llm, base_url: value } })}
-                placeholder="https://open.bigmodel.cn/api/paas/v4/"
-                aria-label="模型接口地址"
+                onChange={(value) => selectModel(String(value))}
+                options={modelOptionsFor(provider, draft.llm.model)}
               />
             </div>
             <div className="setting-row">
               <div>
                 <div className="setting-label">API Key</div>
-                <div className="setting-hint">在后端 .env 中配置 ZHIPU_API_KEY 或 OPENAI_API_KEY</div>
+                <div className="setting-hint">在后端 .env 配置 {provider.envKey}</div>
               </div>
               <Tag size="md" tone={apiKeyConfigured ? "green" : "orange"}>
                 {apiKeyConfigured ? "已配置" : "未配置"}
@@ -432,71 +451,44 @@ export function SettingsPage() {
 
           <section className="settings-card">
             <div className="settings-card-head">
-              <h2>飞书同步</h2>
-              <p>审核通过或加入人才池后，自动写入飞书多维表格。</p>
+              <h2>插件</h2>
+              <p>已安装的集成插件，一键连接并同步数据。</p>
             </div>
-            <div className="setting-row feishu-setting-row">
-              <div className="feishu-state">
-                <span className="feishu-icon" aria-hidden="true">
-                  <FeishuIcon size={26} />
-                </span>
-                <div>
-                  <div className="setting-label">
-                    {!feishu
-                      ? "正在检查飞书状态…"
-                      : !feishu.installed
-                        ? "未检测到 lark-cli"
-                        : configured
-                          ? "已连接，同步表格就绪"
-                          : feishu.connected
-                            ? "飞书已授权"
-                            : "飞书未授权"}
-                  </div>
-                  <div className="setting-hint">
-                    {!feishu
-                      ? ""
-                      : !feishu.installed
-                        ? "请先安装 lark-cli 后刷新页面"
-                        : configured
-                          ? `待同步 ${pendingCount} 条 · 已同步 ${syncedCount} 条${failedCount ? ` · 失败 ${failedCount} 条` : ""}`
-                          : feishu.connected
-                            ? "下一步：创建「初筛通过跟进」和「人才池」两张表"
-                            : "点击右侧按钮完成浏览器授权"}
+            {plugin ? (
+              <div className="plugin-row">
+                <div className="plugin-main">
+                  <span className="plugin-icon">
+                    <img src={plugin.icon} alt="" width={24} height={24} />
+                  </span>
+                  <div className="plugin-copy">
+                    <div className="plugin-title">
+                      <span className="setting-label">{plugin.name}</span>
+                      <span className="plugin-version">v{plugin.version}</span>
+                    </div>
+                    <div className="setting-hint">{plugin.description}</div>
+                    <div className="plugin-stats">{pluginStatusText(plugin)}</div>
                   </div>
                 </div>
+                <div className="plugin-action">
+                  {plugin.primary_action !== "none" ? (
+                    <Button
+                      variant="primary"
+                      loading={pluginBusy === plugin.primary_action}
+                      disabled={plugin.primary_disabled || pluginBusy !== null}
+                      onClick={() => void handlePluginAction()}
+                    >
+                      {plugin.primary_label}
+                    </Button>
+                  ) : (
+                    <Tag tone="orange">{plugin.primary_label}</Tag>
+                  )}
+                </div>
               </div>
-              <div className="feishu-action">
-                {feishu?.installed && !feishu.connected && (
-                  <Button
-                    variant="primary"
-                    loading={feishuBusy === "auth"}
-                    onClick={() => void handleAuth()}
-                  >
-                    连接飞书
-                  </Button>
-                )}
-                {feishu?.connected && !configured && (
-                  <Button
-                    variant="primary"
-                    loading={feishuBusy === "bitable"}
-                    onClick={() => void handleCreateTable()}
-                  >
-                    创建同步表格
-                  </Button>
-                )}
-                {feishu?.connected && configured && (
-                  <Button
-                    variant="primary"
-                    loading={feishuBusy === "sync"}
-                    disabled={pendingCount === 0}
-                    onClick={() => void handleSync()}
-                  >
-                    {pendingCount > 0 ? "同步到飞书" : "已全部同步"}
-                  </Button>
-                )}
-                {feishu && !feishu.installed && <Tag tone="orange">未安装</Tag>}
+            ) : (
+              <div className="setting-row">
+                <div className="setting-hint">正在加载插件…</div>
               </div>
-            </div>
+            )}
             {flowUrl && (
               <div className="flow-link-row">
                 <a className="flow-link" href={flowUrl} target="_blank" rel="noopener noreferrer">
@@ -504,7 +496,8 @@ export function SettingsPage() {
                 </a>
               </div>
             )}
-            {feishuError && <div className="setting-error">{feishuError}</div>}
+            {plugin?.last_error && <div className="setting-error">{plugin.last_error}</div>}
+            {pluginError && <div className="setting-error">{pluginError}</div>}
           </section>
         </div>
       )}

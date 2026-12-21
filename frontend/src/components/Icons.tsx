@@ -129,32 +129,3 @@ export function IconImport(props: IconProps) {
     </BaseIcon>
   );
 }
-
-export function FeishuIcon({ size = 26, ...props }: IconProps) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 32 32"
-      fill="none"
-      focusable="false"
-      aria-hidden="true"
-      {...props}
-    >
-      <defs>
-        <linearGradient id="feishu-mark" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#69A9FF" />
-          <stop offset="0.55" stopColor="#3370FF" />
-          <stop offset="1" stopColor="#1E4FE0" />
-        </linearGradient>
-        <linearGradient id="feishu-wing" x1="8" y1="7" x2="24" y2="23" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#DCE8FF" />
-        </linearGradient>
-      </defs>
-      <rect width="32" height="32" rx="8" fill="url(#feishu-mark)" />
-      <path d="M7.2 10.1 24.6 7.6l-3.4 14.6-5-4.3-3.5 2.7.5-5.2 7.6-6.3-9.1 5-4.5-4Z" fill="url(#feishu-wing)" />
-      <path d="M13.2 15.4 21.2 9.7l-6.5 9.4-1.5-3.7Z" fill="#C7D8FF" opacity="0.72" />
-    </svg>
-  );
-}

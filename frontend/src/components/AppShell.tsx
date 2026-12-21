@@ -82,7 +82,7 @@ export function AppShell() {
             onClick={(event) => navigateWithGuard("/", event)}
           >
             <span className="brand-logo-wrap app-icon">
-              <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
+              <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" width={28} height={28} />
             </span>
             <span className="brand-name">AI 初筛工作台</span>
           </Link>

@@ -385,6 +385,18 @@ def test_api_config_and_connectors(db) -> None:
     assert client.get("/api/jobs").status_code == 200
     assert client.get("/api/candidates?view=all").status_code == 200
 
+    plugins_resp = client.get("/api/plugins")
+    assert plugins_resp.status_code == 200
+    plugins = {item["id"]: item for item in plugins_resp.json()}
+    assert plugins["feishu"]["icon"] == "https://www.feishu.cn/favicon.ico"
+    assert plugins["feishu"]["version"] == "1.0.0"
+    assert plugins["feishu"]["stats"]["pending"] == 0
+    sync_resp = client.post("/api/plugins/feishu/actions/sync")
+    assert sync_resp.status_code == 200
+    assert sync_resp.json()["processed"] == 0
+    assert client.post("/api/plugins/feishu/actions/unknown").status_code == 400
+    assert client.post("/api/plugins/missing/actions/sync").status_code == 404
+
 
 def test_feishu_status_extract_url(monkeypatch: pytest.MonkeyPatch) -> None:
     assert feishu.extract_url("open https://example.com/auth?code=1  ok") == "https://example.com/auth?code=1"
