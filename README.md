@@ -18,8 +18,7 @@
 ```text
 ├── backend/          # FastAPI + SQLAlchemy + OpenAI SDK 兼容接口
 ├── frontend/         # Vite + React 19 + 自研 Apple HIG 组件 + HashRouter + 后端 API 客户端
-├── docs/             # 开发说明、前端重构说明、参考项目与架构评审
-├── logo.png          # 品牌 Logo
+├── docs/             # 开发说明与前端设计说明
 ├── .env.example      # 环境变量模板
 └── LICENSE
 ```

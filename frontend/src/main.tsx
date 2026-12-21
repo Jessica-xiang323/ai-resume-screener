@@ -1,6 +1,5 @@
 import "./styles/app.css";
 import "./styles/workspace.css";
-import "./styles/glass.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter } from "react-router-dom";

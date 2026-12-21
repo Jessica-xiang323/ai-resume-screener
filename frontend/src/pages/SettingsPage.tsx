@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, NumberField, Select, Tag, toast } from "../ui";
-import { IconSave } from "../components/Icons";
+import { Button, NumberField, Select, Tag, TextField, toast } from "../ui";
+import { FeishuIcon, IconSave } from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
 import {
@@ -98,6 +98,7 @@ export function SettingsPage() {
   const [baseline, setBaseline] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [apiKeyConfigured, setApiKeyConfigured] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [feishu, setFeishu] = useState<FeishuStatus | null>(null);
@@ -118,6 +119,7 @@ export function SettingsPage() {
     setLoadError(null);
     try {
       const response = await getConfig();
+      setApiKeyConfigured(response.llm.api_key_configured);
       applyConfig(response.published.data);
     } catch (cause) {
       setLoadError(getErrorMessage(cause));
@@ -185,11 +187,28 @@ export function SettingsPage() {
       toast.error("人才池最低质量分需为 0-100");
       return;
     }
+    if (!draft.llm.provider.trim() || !draft.llm.model.trim()) {
+      toast.error("请填写模型提供方与模型名称");
+      return;
+    }
+    if (!/^https?:\/\//.test(draft.llm.base_url.trim())) {
+      toast.error("接口地址需以 http:// 或 https:// 开头");
+      return;
+    }
     setSaving(true);
     try {
-      await saveConfigDraft(draft, "保存设置");
+      const payload = {
+        ...draft,
+        llm: {
+          provider: draft.llm.provider.trim(),
+          model: draft.llm.model.trim(),
+          base_url: draft.llm.base_url.trim(),
+        },
+      };
+      await saveConfigDraft(payload, "保存设置");
       await publishConfig("保存设置");
       const response = await getConfig();
+      setApiKeyConfigured(response.llm.api_key_configured);
       applyConfig(response.published.data);
       toast.success("设置已保存");
     } catch (cause) {
@@ -273,7 +292,7 @@ export function SettingsPage() {
       <div className="page-heading-row" data-reveal>
         <div>
           <h1 className="page-title">设置</h1>
-          <p className="page-desc">只保留常用项：筛选分数与飞书同步。</p>
+          <p className="page-desc">设置筛选标准、模型与飞书同步。</p>
         </div>
         <div className="heading-actions">
           {dirty && <span className="save-hint">有未保存修改</span>}
@@ -361,12 +380,66 @@ export function SettingsPage() {
 
           <section className="settings-card">
             <div className="settings-card-head">
+              <h2>模型配置</h2>
+              <p>用于简历解析、岗位匹配与面试追问生成；API Key 只保存在后端环境变量中。</p>
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">模型提供方</div>
+                <div className="setting-hint">例如 zhipu / openai / deepseek</div>
+              </div>
+              <TextField
+                value={draft.llm.provider}
+                onChange={(value) => patch({ llm: { ...draft.llm, provider: value } })}
+                placeholder="zhipu"
+                aria-label="模型提供方"
+              />
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">模型名称</div>
+                <div className="setting-hint">用于所有 AI 评估与结构化抽取</div>
+              </div>
+              <TextField
+                value={draft.llm.model}
+                onChange={(value) => patch({ llm: { ...draft.llm, model: value } })}
+                placeholder="glm-4-flash"
+                aria-label="模型名称"
+              />
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">接口地址</div>
+                <div className="setting-hint">OpenAI 兼容接口的 Base URL</div>
+              </div>
+              <TextField
+                value={draft.llm.base_url}
+                onChange={(value) => patch({ llm: { ...draft.llm, base_url: value } })}
+                placeholder="https://open.bigmodel.cn/api/paas/v4/"
+                aria-label="模型接口地址"
+              />
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">API Key</div>
+                <div className="setting-hint">在后端 .env 中配置 ZHIPU_API_KEY 或 OPENAI_API_KEY</div>
+              </div>
+              <Tag size="md" tone={apiKeyConfigured ? "green" : "orange"}>
+                {apiKeyConfigured ? "已配置" : "未配置"}
+              </Tag>
+            </div>
+          </section>
+
+          <section className="settings-card">
+            <div className="settings-card-head">
               <h2>飞书同步</h2>
               <p>审核通过或加入人才池后，自动写入飞书多维表格。</p>
             </div>
             <div className="setting-row feishu-setting-row">
               <div className="feishu-state">
-                <span className="feishu-logo">飞</span>
+                <span className="feishu-icon" aria-hidden="true">
+                  <FeishuIcon size={26} />
+                </span>
                 <div>
                   <div className="setting-label">
                     {!feishu

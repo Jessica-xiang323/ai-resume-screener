@@ -256,8 +256,6 @@ export interface Connector {
   available: boolean;
   status: string;
   description: string;
-  icon_cdn: string;
-  icon_local: string;
   base_token?: string | null;
   passed_table_id?: string | null;
   talent_table_id?: string | null;

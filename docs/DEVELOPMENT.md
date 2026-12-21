@@ -4,7 +4,7 @@
 
 - `backend/`：FastAPI + SQLAlchemy + SQLite（可通过 `DATABASE_URL` 切换 Postgres）+ OpenAI SDK 兼容接口。
 - `frontend/`：Vite 6 + React 19 + TypeScript + 自研 Apple HIG 组件 + HashRouter + GSAP；顶部 3 个主入口（工作台 / 候选人 / 设置），全部接入真实后端 API，详见 [`FRONTEND_REDESIGN.md`](./FRONTEND_REDESIGN.md)。
-- `docs/`：开发说明、前端说明、参考项目与架构评审；旧 Next.js / Semi / Streamlit / mock 代码已清理。
+- `docs/`：开发说明与前端设计说明；旧 Next.js / Semi / Streamlit / mock 代码与过期文档已清理。
 
 ## 本地启动
 
@@ -69,9 +69,10 @@ cd frontend && npm run typecheck && npm run build
 ## 界面重做（2026-12-21，Apple 27 Golden Gate Liquid Glass）
 
 - 查阅 Apple 27（iOS 27 / macOS 27 Golden Gate）Liquid Glass 调整：更强扩散、深色边缘与更亮镜面高光、统一圆角、工具栏清晰度；界面按“功能层玻璃 + 内容层标准材质”实现。
-- 新增 `src/styles/glass.css`：悬浮玻璃顶栏、环境光壁纸（prefers-reduced-motion 降级）、蓝色玻璃主按钮、玻璃输入/分段控件、玻璃抽屉与命令面板、无透明度降级。
+- Apple 27 样式整合进 `src/styles/app.css`（token 与组件）和 `workspace.css`（环境壁纸、悬浮玻璃外壳、页面与抽屉），移除重复覆盖层 `glass.css`；支持减少动态与降低透明度降级。
 - 重绘自研图标为 SF Symbols 风格统一线性图标（1.7 描边），顶部页签加入图标且激活为系统蓝；Logo 使用玻璃 App Icon 容器并用于工作台 Hero。
-- 移除隐藏的组件规范页路由；`npm run typecheck`、`npm run build` 通过（69 modules，CSS 72KB / gzip 13.75KB，JS 437KB / gzip 144KB）。
+- 移除隐藏的组件规范页路由；设置页补回飞书品牌图标与模型配置（提供方/模型/接口地址/API Key 状态），并优化 Logo 资源体积、连接器接口字段、导航可访问性与文档。
+- 清理合并后仅保留两份样式文件，删除旧页面死 CSS；`npm run typecheck`、`npm run build` 与后端 `pytest` 通过。
 
 ## 界面重做（2026-12-21，去除版本概念与高级配置）
 

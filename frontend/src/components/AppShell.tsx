@@ -82,11 +82,7 @@ export function AppShell() {
             onClick={(event) => navigateWithGuard("/", event)}
           >
             <span className="brand-logo-wrap app-icon">
-              <img
-                src={`${import.meta.env.BASE_URL}logo.png`}
-                alt="AI 初筛工作台"
-                className="brand-logo"
-              />
+              <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
             </span>
             <span className="brand-name">AI 初筛工作台</span>
           </Link>
@@ -97,6 +93,7 @@ export function AppShell() {
                 key={tab.key}
                 to={tab.to}
                 className={`top-nav-item${currentTab === tab.key ? " active" : ""}`}
+                aria-current={currentTab === tab.key ? "page" : undefined}
                 onClick={(event) => navigateWithGuard(tab.to, event)}
               >
                 <span className="top-nav-icon">{tab.icon}</span>

@@ -25,7 +25,7 @@
 - **可访问性**：`prefers-reduced-transparency: reduce` 时关闭模糊并使用不透明背景；`prefers-reduced-motion` 停止背景漂移。
 - 顶部三栏平衡导航：品牌左、玻璃胶囊页签（带图标）居中、⌘K 搜索右；不再使用侧栏。
 - 每个页面只保留一个主要动作；其余操作通过点击整行/整卡完成（例如点击候选人行审核、点击岗位卡片编辑）。
-- 样式入口：`src/styles/app.css`（基础 token/组件）→ `workspace.css`（布局）→ `glass.css`（Apple 27 Liquid Glass 主题）。
+- 样式入口：`src/styles/app.css`（Apple 27 token 与自研 UI 组件）→ `workspace.css`（环境壁纸、玻璃外壳、页面与抽屉）。
 
 ## 页面与路由
 
@@ -76,9 +76,8 @@ frontend/src/
 │   ├── ImportPage.tsx
 │   └── RunsPage.tsx
 └── styles/
-    ├── app.css                 # 基础 token 与组件
-    ├── workspace.css           # 页面布局与响应式
-    └── glass.css               # Apple 27 Liquid Glass 主题
+    ├── app.css                 # Apple 27 token 与自研 UI 组件
+    └── workspace.css           # 外壳、页面、抽屉与响应式
 ```
 
 ## 已知限制

@@ -117,7 +117,7 @@ export function DashboardPage() {
     <div className="dashboard-app" ref={scopeRef}>
       <section className="dashboard-hero" data-reveal>
         <span className="hero-mark app-icon" aria-hidden="true">
-          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="app-icon-img" />
+          <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" />
         </span>
         <h1 className="page-title hero-title">{greeting()}，招聘官。</h1>
         <p className="page-desc hero-desc">
