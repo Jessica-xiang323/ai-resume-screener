@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Button, Tag } from "../ui";
-import { IconChevronRight, IconImport } from "../components/Icons";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Button, Tag, toast } from "../ui";
+import { IconChevronRight, IconImport, IconPlus } from "../components/Icons";
 import { CountUp } from "../components/CountUp";
 import { CandidateDrawer } from "../components/CandidateDrawer";
+import { JobEditorDrawer } from "../components/JobEditorDrawer";
 import { usePageAnimations } from "../hooks/usePageAnimations";
-import { getDashboard, getEvaluations, getJobs, getRuns } from "../lib/api";
+import {
+  createRun,
+  getDashboard,
+  getEvaluations,
+  getJobs,
+  getRuns,
+} from "../lib/api";
 import type {
   DashboardData,
   Evaluation,
@@ -32,6 +39,7 @@ function greeting(): string {
 
 export function DashboardPage() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const scopeRef = usePageAnimations();
   const [summary, setSummary] = useState<DashboardData | null>(null);
   const [pending, setPending] = useState<Evaluation[]>([]);
@@ -40,6 +48,8 @@ export function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeCandidate, setActiveCandidate] = useState<number | null>(null);
+  const [editingJob, setEditingJob] = useState<JobRequirement | "new" | null>(null);
+  const [startingId, setStartingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,7 +76,13 @@ export function DashboardPage() {
     void load();
   }, [load]);
 
-  const openJobs = jobs.filter((job) => job.status === "open");
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setEditingJob("new");
+      searchParams.delete("new");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const latestRunByJob = useMemo(() => {
     const map = new Map<number, ScreeningRun>();
@@ -77,32 +93,36 @@ export function DashboardPage() {
     return map;
   }, [runs]);
 
+  async function startRun(job: JobRequirement) {
+    setStartingId(job.id);
+    try {
+      const run = await createRun(job.id);
+      toast.success(`已开始筛选「${job.title}」`);
+      navigate(`/runs?run=${run.id}`);
+    } catch (cause) {
+      toast.error(getErrorMessage(cause));
+    } finally {
+      setStartingId(null);
+    }
+  }
+
   const summaryCells = [
     { label: "候选人", value: summary?.candidates ?? 0, hint: `${summary?.resumes ?? 0} 份简历` },
-    { label: "待审核", value: summary?.pending_review ?? 0, hint: "等待人工确认" },
-    {
-      label: "人才池",
-      value: summary?.talent_pool ?? 0,
-      hint: `已同步飞书 ${summary?.synced_feishu ?? 0} 条`,
-    },
-    {
-      label: "运行中任务",
-      value: summary?.active_runs ?? 0,
-      hint: summary?.active_runs ? "正在筛选" : "当前空闲",
-    },
+    { label: "待审核", value: summary?.pending_review ?? 0, hint: "点击列表直接审核" },
+    { label: "人才池", value: summary?.talent_pool ?? 0, hint: `已同步飞书 ${summary?.synced_feishu ?? 0} 条` },
+    { label: "运行中任务", value: summary?.active_runs ?? 0, hint: "后台自动执行" },
   ];
 
   return (
     <div className="dashboard-app" ref={scopeRef}>
       <div className="page-heading-row" data-reveal>
         <div>
-          <div className="eyebrow">工作台</div>
           <h1 className="page-title">{greeting()}，招聘官。</h1>
           <p className="page-desc">
             {summary
               ? pending.length > 0
                 ? `${pending.length} 位候选人等待审核，点击即可查看画像并处理。`
-                : `${openJobs.length} 个岗位正在招聘，当前没有待审核候选人。`
+                : "当前没有待审核候选人，可以导入简历或对岗位开始筛选。"
               : "正在加载…"}
           </p>
         </div>
@@ -149,10 +169,10 @@ export function DashboardPage() {
           {loading && pending.length === 0 ? (
             <div className="inset-empty">正在加载…</div>
           ) : pending.length === 0 ? (
-            <div className="inset-empty">没有待审核的候选人了</div>
+            <div className="inset-empty">没有待审核的候选人</div>
           ) : (
             <div className="review-list">
-              {pending.slice(0, 4).map((evaluation) => {
+              {pending.slice(0, 5).map((evaluation) => {
                 const candidate = evaluation.candidate;
                 const name = candidate?.name || `候选人 #${evaluation.candidate_id}`;
                 const tags = evalTagList(evaluation);
@@ -173,8 +193,7 @@ export function DashboardPage() {
                       <span className="review-name">{name}</span>
                       <span className="review-meta">
                         {evaluation.job_title ?? "未知岗位"} ·{" "}
-                        {decisionMeta(evaluation.ai_decision).label} ·{" "}
-                        {formatTime(evaluation.created_at)}
+                        {decisionMeta(evaluation.ai_decision).label}
                       </span>
                     </span>
                     <span className="review-tags">
@@ -195,46 +214,67 @@ export function DashboardPage() {
 
         <section className="inset-group" data-reveal>
           <div className="inset-group-head">
-            <h2>岗位与筛选</h2>
-            <Button variant="ghost" size="sm" onClick={() => navigate("/jobs")}>
-              管理岗位 <IconChevronRight size={12} />
+            <h2>岗位</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<IconPlus size={12} />}
+              onClick={() => setEditingJob("new")}
+            >
+              新建岗位
             </Button>
           </div>
           {jobs.length === 0 && !loading ? (
-            <div className="inset-empty">还没有岗位，去「岗位」新建一个。</div>
+            <div className="inset-empty">
+              <div className="empty-action">
+                <span>还没有岗位</span>
+                <Button variant="primary" size="sm" onClick={() => setEditingJob("new")}>
+                  新建岗位
+                </Button>
+              </div>
+            </div>
           ) : (
-            <div className="job-progress-list">
-              {jobs.slice(0, 4).map((job) => {
+            <div className="job-card-list">
+              {jobs.map((job) => {
                 const run = latestRunByJob.get(job.id);
                 const stats = run?.stats ?? {};
                 const total = Number(stats.total ?? 0);
                 const passed = Number(stats.passed ?? 0) + Number(stats.talent_pool ?? 0);
                 const percent = total > 0 ? Math.round((passed / total) * 100) : 0;
                 return (
-                  <button
-                    type="button"
-                    className="job-progress-row job-progress-button"
-                    key={job.id}
-                    onClick={() => navigate(run ? "/runs" : "/jobs")}
-                  >
-                    <span className="job-progress-top">
-                      <span className="job-name">{job.title}</span>
-                      <Tag tone={job.status === "open" ? "green" : "neutral"}>
-                        {job.status === "open" ? "招聘中" : job.status === "paused" ? "已暂停" : "已关闭"}
-                      </Tag>
-                    </span>
-                    <span className="job-progress-meta">
-                      {job.business_unit || "未填部门"} · {job.city || "不限城市"}
-                    </span>
-                    <span className="progress-track">
-                      <span style={{ width: `${percent}%` }} />
-                    </span>
-                    <span className="job-progress-foot">
-                      {run
-                        ? `最近任务 #${run.id} · ${passed} / ${total} 人进入后续`
-                        : "尚未开始筛选"}
-                    </span>
-                  </button>
+                  <div className="job-card" key={job.id}>
+                    <button
+                      type="button"
+                      className="job-card-main"
+                      onClick={() => setEditingJob(job)}
+                    >
+                      <span className="job-card-top">
+                        <span className="job-name">{job.title}</span>
+                        <Tag tone={job.status === "open" ? "green" : "neutral"}>
+                          {job.status === "open" ? "招聘中" : job.status === "paused" ? "已暂停" : "已关闭"}
+                        </Tag>
+                      </span>
+                      <span className="job-card-meta">
+                        {[job.business_unit, job.city].filter(Boolean).join(" · ") || "未填部门与城市"}
+                      </span>
+                      {run && (
+                        <span className="progress-track">
+                          <span style={{ width: `${percent}%` }} />
+                        </span>
+                      )}
+                      <span className="job-card-foot">
+                        {run ? `最近筛选：${passed} / ${total} 人进入后续，时间 ${formatTime(run.created_at)}` : "尚未筛选"}
+                      </span>
+                    </button>
+                    <Button
+                      variant={run ? "secondary" : "primary"}
+                      size="sm"
+                      loading={startingId === job.id}
+                      onClick={() => void startRun(job)}
+                    >
+                      开始筛选
+                    </Button>
+                  </div>
                 );
               })}
             </div>
@@ -248,6 +288,18 @@ export function DashboardPage() {
           candidateId={activeCandidate}
           onClose={() => setActiveCandidate(null)}
           onReviewed={() => void load()}
+        />
+      )}
+
+      {editingJob !== null && (
+        <JobEditorDrawer
+          job={editingJob === "new" ? null : editingJob}
+          onClose={() => setEditingJob(null)}
+          onSaved={(saved) => {
+            setEditingJob(null);
+            void load();
+            toast.success(`岗位「${saved.title}」已保存`);
+          }}
         />
       )}
     </div>

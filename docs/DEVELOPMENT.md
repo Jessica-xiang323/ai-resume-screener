@@ -3,7 +3,7 @@
 ## 架构总览
 
 - `backend/`：FastAPI + SQLAlchemy + SQLite（可通过 `DATABASE_URL` 切换 Postgres）+ OpenAI SDK 兼容接口。
-- `frontend/`：Vite 6 + React 19 + TypeScript + 自研 Apple HIG 组件 + HashRouter + GSAP；4 个主入口（工作台 / 候选人 / 岗位 / 设置）全部接入真实后端 API，详见 [`FRONTEND_REDESIGN.md`](./FRONTEND_REDESIGN.md)。
+- `frontend/`：Vite 6 + React 19 + TypeScript + 自研 Apple HIG 组件 + HashRouter + GSAP；顶部 3 个主入口（工作台 / 候选人 / 设置），全部接入真实后端 API，详见 [`FRONTEND_REDESIGN.md`](./FRONTEND_REDESIGN.md)。
 - `docs/`：开发说明、前端说明、参考项目与架构评审；旧 Next.js / Semi / Streamlit / mock 代码已清理。
 
 ## 本地启动
@@ -69,6 +69,16 @@ cd frontend && npm run typecheck && npm run build
 ## 参考项目与 CDN 资源
 
 见 [`REFERENCE_PROJECTS.md`](./REFERENCE_PROJECTS.md)。
+
+## 界面重做（2026-12-21，去除版本概念与高级配置）
+
+- 布局改为顶部 3 个入口：工作台 / 候选人 / 设置；移除侧栏与顶栏状态/通知/用户区，内容居中 1120px。
+- 岗位并入工作台：工作台直接展示岗位卡片，点击编辑、「开始筛选」创建任务；`/jobs` 重定向到 `/`；删除独立 `JobsPage`，抽出 `JobEditorDrawer`。
+- 设置页只保留：筛选标准（匹配通过分、学历要求）、人才池最低质量分、飞书同步。移除软筛权重、Rubric、硬筛 DSL、标签编辑、模型/字段映射/数据源开关、连接器列表与全部版本/草稿/发布/回滚/审计界面；删除对应旧设置组件。
+- 设置保存合并为右上角一个「保存设置」按钮（内部自动 draft → publish，不向用户展示版本）。
+- 页面不再显示任何版本号（任务配置版本、简历解析器版本、岗位资料版本等标签均移除）。
+- 候选人列表列精简为：候选人 / 匹配分 / 画像标签 / 状态；岗位筛选仅在存在多个岗位时显示。
+- 验证：`npm run typecheck`、`npm run build` 通过（69 modules，JS 441KB / gzip 145KB）；后端 `pytest` 31 passed；浏览器确认工作台、候选人、设置新版界面正常。
 
 ## 界面收敛（2026-12-21，简化复杂交互）
 

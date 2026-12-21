@@ -1,21 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Button, Select, Table, Tag, TextArea, TextField, toast } from "../ui";
-import type { TableColumn } from "../ui";
-import { Drawer } from "../components/Drawer";
-import { IconPlus, IconSpark } from "../components/Icons";
-import { usePageAnimations } from "../hooks/usePageAnimations";
+import { Button, Select, Tag, TextArea, TextField, toast } from "../ui";
+import { Drawer } from "./Drawer";
+import { IconSpark } from "./Icons";
 import {
   addJobKnowledge,
   createJob,
-  createRun,
   getJobKnowledge,
-  getJobs,
   parseJd,
   updateJob,
 } from "../lib/api";
 import type { JobRequirement, KnowledgeAsset } from "../lib/api";
-import { formatTime, getErrorMessage, statusLabel } from "../lib/format";
+import { formatTime, getErrorMessage } from "../lib/format";
 
 const STATUS_OPTIONS = [
   { value: "open", label: "招聘中" },
@@ -23,218 +18,13 @@ const STATUS_OPTIONS = [
   { value: "closed", label: "已关闭" },
 ];
 
-function statusTone(status: string): "green" | "orange" | "neutral" {
-  if (status === "open") return "green";
-  if (status === "paused") return "orange";
-  return "neutral";
-}
-
-function structuredSummary(structured: Record<string, unknown>): string[] {
-  const keys = Object.keys(structured ?? {});
-  if (keys.length === 0) return [];
-  return keys.slice(0, 4);
-}
-
-export function JobsPage() {
-  const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const scopeRef = usePageAnimations();
-  const [jobs, setJobs] = useState<JobRequirement[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<JobRequirement | "new" | null>(null);
-  const [startingId, setStartingId] = useState<number | null>(null);
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      setJobs(await getJobs());
-    } catch (cause) {
-      setError(getErrorMessage(cause));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    if (searchParams.get("new") === "1") {
-      setEditing("new");
-      searchParams.delete("new");
-      setSearchParams(searchParams, { replace: true });
-    }
-  }, [searchParams, setSearchParams]);
-
-  async function startRun(job: JobRequirement) {
-    setStartingId(job.id);
-    try {
-      const run = await createRun(job.id);
-      toast.success(`已为「${job.title}」创建筛选任务 #${run.id}`);
-      navigate(`/runs?run=${run.id}`);
-    } catch (cause) {
-      toast.error(getErrorMessage(cause));
-    } finally {
-      setStartingId(null);
-    }
-  }
-
-  const columns: TableColumn<JobRequirement>[] = [
-    {
-      key: "title",
-      header: "岗位需求",
-      width: 260,
-      render: (job) => (
-        <div>
-          <div className="table-person-name">{job.title}</div>
-          <div className="table-person-sub">
-            {[job.business_unit || "未填写部门", job.city || "不限城市"].join(" · ")}
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "status",
-      header: "状态",
-      width: 100,
-      render: (job) => <Tag tone={statusTone(job.status)}>{statusLabel(job.status)}</Tag>,
-    },
-    {
-      key: "jd",
-      header: "JD 与结构化要求",
-      render: (job) => {
-        const keys = structuredSummary(job.structured_json);
-        return (
-          <div>
-            <div className="jd-preview">{job.raw_jd || "尚未填写 JD 原文"}</div>
-            <div className="table-tags job-json-tags">
-              {keys.length > 0 ? (
-                keys.map((key) => (
-                  <Tag key={key} tone="neutral">
-                    {key}
-                  </Tag>
-                ))
-              ) : (
-                <span className="muted-text">尚未解析结构化 JSON</span>
-              )}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: "updated",
-      header: "更新时间",
-      width: 120,
-      render: (job) => <span className="muted-text">{formatTime(job.updated_at)}</span>,
-    },
-    {
-      key: "actions",
-      header: "",
-      width: 110,
-      align: "right",
-      render: (job) => (
-        <Button
-          variant="primary"
-          size="sm"
-          loading={startingId === job.id}
-          onClick={(event) => {
-            event.stopPropagation();
-            void startRun(job);
-          }}
-        >
-          开始筛选
-        </Button>
-      ),
-    },
-  ];
-
-  return (
-    <div className="jobs-page" ref={scopeRef}>
-      <div className="page-heading-row" data-reveal>
-        <div>
-          <div className="eyebrow">岗位需求</div>
-          <h1 className="page-title">岗位需求</h1>
-          <p className="page-desc">点击岗位可编辑 JD 与知识库；点击「开始筛选」创建任务。</p>
-        </div>
-        <div className="heading-actions">
-          <Button
-            variant="primary"
-            icon={<IconPlus size={15} />}
-            onClick={() => setEditing("new")}
-          >
-            新建岗位
-          </Button>
-        </div>
-      </div>
-
-      {error && (
-        <div className="state-panel error" data-reveal>
-          <span>{error}</span>
-          <Button variant="secondary" size="sm" onClick={() => void load()}>
-            重试
-          </Button>
-        </div>
-      )}
-
-      <div className="panel table-panel" data-reveal>
-        <div className="table-toolbar">
-          <div className="table-toolbar-left">
-            <strong className="toolbar-title">岗位列表</strong>
-            <span className="muted-text">{loading ? "加载中…" : `共 ${jobs.length} 个`}</span>
-          </div>
-        </div>
-        <Table
-          ariaLabel="岗位需求列表"
-          columns={columns}
-          rows={jobs}
-          rowKey={(job) => String(job.id)}
-          onRowClick={(job) => setEditing(job)}
-          empty={
-            loading ? (
-              "正在加载岗位…"
-            ) : (
-              <div className="empty-action">
-                <span>还没有岗位需求</span>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon={<IconPlus size={13} />}
-                  onClick={() => setEditing("new")}
-                >
-                  创建第一个岗位
-                </Button>
-              </div>
-            )
-          }
-        />
-      </div>
-
-      {editing !== null && (
-        <JobEditorDrawer
-          job={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={(saved) => {
-            setEditing(null);
-            void load();
-            toast.success(`岗位「${saved.title}」已保存`);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
 interface JobEditorDrawerProps {
   job: JobRequirement | null;
   onClose: () => void;
   onSaved: (job: JobRequirement) => void;
 }
 
-function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
+export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
   const [title, setTitle] = useState(job?.title ?? "");
   const [businessUnit, setBusinessUnit] = useState(job?.business_unit ?? "");
   const [city, setCity] = useState(job?.city ?? "");
@@ -266,7 +56,7 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
     try {
       setKnowledge(await getJobKnowledge(job.id));
     } catch (cause) {
-      toast.error(`加载岗位知识库失败：${getErrorMessage(cause)}`);
+      toast.error(`加载岗位资料失败：${getErrorMessage(cause)}`);
     } finally {
       setKnowledgeLoading(false);
     }
@@ -285,7 +75,7 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
     try {
       const result = await parseJd(rawJd);
       setStructuredText(JSON.stringify(result, null, 2));
-      toast.success("JD 已解析，可继续手动调整结构化 JSON");
+      toast.success("JD 已解析，可继续手动调整");
     } catch (cause) {
       toast.error(getErrorMessage(cause));
     } finally {
@@ -336,12 +126,12 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
   async function handleAddKnowledge() {
     if (!job) return;
     if (!knowledgeTitle.trim() || !knowledgeContent.trim()) {
-      toast.error("请填写知识标题与内容");
+      toast.error("请填写资料标题与内容");
       return;
     }
     setAddingKnowledge(true);
     try {
-      const asset = await addJobKnowledge(job.id, {
+      await addJobKnowledge(job.id, {
         kind: knowledgeKind,
         title: knowledgeTitle.trim(),
         content: knowledgeContent.trim(),
@@ -349,7 +139,7 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
       setKnowledgeTitle("");
       setKnowledgeContent("");
       await loadKnowledge();
-      toast.success(`已保存知识「${asset.title}」v${asset.version}`);
+      toast.success("资料已添加");
     } catch (cause) {
       toast.error(getErrorMessage(cause));
     } finally {
@@ -361,7 +151,7 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
     <Drawer
       wide
       title={job ? "编辑岗位" : "新建岗位"}
-      subtitle={job ? `岗位 #${job.id} · 更新于 ${formatTime(job.updated_at)}` : "填写岗位基本信息与 JD"}
+      subtitle={job ? `更新于 ${formatTime(job.updated_at)}` : "填写岗位信息与 JD"}
       onClose={onClose}
       ariaLabel={job ? "编辑岗位" : "新建岗位"}
       footer={
@@ -375,7 +165,7 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
         </>
       }
     >
-      <div className="form-section drawer-reveal">
+      <div className="form-section">
         <div className="form-section-head">
           <h3>基本信息</h3>
         </div>
@@ -385,35 +175,30 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
               <label className="form-label" htmlFor="job-title">
                 岗位名称
               </label>
-              <span className="form-hint">必填，例如：AI 产品经理实习生</span>
             </div>
             <div className="form-control">
-              <TextField id="job-title" value={title} onChange={setTitle} placeholder="岗位名称" />
+              <TextField id="job-title" value={title} onChange={setTitle} placeholder="例如：AI 产品经理实习生" />
             </div>
           </div>
           <div className="form-field">
             <div className="form-label-row">
-              <span className="form-label">业务部门</span>
+              <span className="form-label">部门</span>
             </div>
             <div className="form-control">
-              <TextField
-                value={businessUnit}
-                onChange={setBusinessUnit}
-                placeholder="例如：智能产品部"
-              />
+              <TextField value={businessUnit} onChange={setBusinessUnit} placeholder="可选" />
             </div>
           </div>
           <div className="form-field">
             <div className="form-label-row">
-              <span className="form-label">工作城市</span>
+              <span className="form-label">城市</span>
             </div>
             <div className="form-control">
-              <TextField value={city} onChange={setCity} placeholder="例如：杭州" />
+              <TextField value={city} onChange={setCity} placeholder="可选" />
             </div>
           </div>
           <div className="form-field">
             <div className="form-label-row">
-              <span className="form-label">岗位状态</span>
+              <span className="form-label">状态</span>
             </div>
             <div className="form-control">
               <Select
@@ -426,11 +211,11 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
         </div>
       </div>
 
-      <div className="form-section drawer-reveal">
+      <div className="form-section">
         <div className="form-section-head form-section-head-row">
           <div>
-            <h3>JD 原文与结构化要求</h3>
-            <p>可调用模型把 JD 原文解析为结构化要求，解析后仍可手动修改 JSON。</p>
+            <h3>JD 与结构化要求</h3>
+            <p>可直接粘贴 JD，也可以让 AI 自动提取关键要求。</p>
           </div>
           <Button
             variant="secondary"
@@ -447,33 +232,26 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
             <div className="form-label-row">
               <span className="form-label">JD 原文</span>
             </div>
-            <TextArea
-              value={rawJd}
-              onChange={setRawJd}
-              rows={7}
-              placeholder="粘贴岗位职责与任职要求原文…"
-            />
+            <TextArea value={rawJd} onChange={setRawJd} rows={6} placeholder="粘贴岗位职责与任职要求…" />
           </div>
           <div className="form-field vertical">
             <div className="form-label-row">
               <span className="form-label">结构化要求 JSON</span>
-              <span className="form-hint">用于筛选评估与追问生成的岗位上下文</span>
             </div>
             <TextArea
               className="code-textarea"
               value={structuredText}
               onChange={setStructuredText}
-              rows={9}
+              rows={7}
               placeholder='{"must_have": [], "core_requirements": [], "bonus": []}'
             />
           </div>
         </div>
       </div>
 
-      <div className="form-section drawer-reveal">
+      <div className="form-section">
         <div className="form-section-head">
-          <h3>补充上下文</h3>
-          <p>帮助模型理解业务背景、用人偏好与内部备注。</p>
+          <h3>补充信息</h3>
         </div>
         <div className="form-grid">
           <div className="form-field vertical">
@@ -483,8 +261,8 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
             <TextArea
               value={businessContext}
               onChange={setBusinessContext}
-              rows={3}
-              placeholder="团队业务方向、产品阶段…"
+              rows={2}
+              placeholder="可选"
             />
           </div>
           <div className="form-field vertical">
@@ -494,8 +272,8 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
             <TextArea
               value={hiringPreferences}
               onChange={setHiringPreferences}
-              rows={3}
-              placeholder="更看重哪些经历或特质…"
+              rows={2}
+              placeholder="可选"
             />
           </div>
           <div className="form-field vertical">
@@ -505,30 +283,30 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
             <TextArea
               value={internalNotes}
               onChange={setInternalNotes}
-              rows={3}
-              placeholder="仅内部可见的说明…"
+              rows={2}
+              placeholder="仅内部参考，不会进入飞书同步"
             />
           </div>
         </div>
       </div>
 
       {job && (
-        <div className="form-section drawer-reveal">
+        <div className="form-section">
           <div className="form-section-head">
-            <h3>岗位知识库</h3>
-            <p>沉淀岗位补充资料（文档 / FAQ / 面试要点），同名资料自动递增版本。</p>
+            <h3>岗位资料</h3>
+            <p>可选，补充岗位 FAQ、面试要点或团队说明。</p>
           </div>
           <div className="knowledge-list">
             {knowledgeLoading && <div className="muted-text">加载中…</div>}
             {!knowledgeLoading && knowledge.length === 0 && (
-              <div className="muted-text">还没有岗位知识资料</div>
+              <div className="muted-text">暂无资料</div>
             )}
             {knowledge.map((item) => (
               <details className="knowledge-item" key={item.id}>
                 <summary>
                   <span className="table-person-name">{item.title}</span>
                   <Tag tone="neutral">
-                    {item.kind} · v{item.version}
+                    {item.kind === "faq" ? "FAQ" : item.kind === "interview" ? "面试要点" : "文档"}
                   </Tag>
                 </summary>
                 <pre className="markdown-block">{item.content}</pre>
@@ -540,7 +318,7 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
               <Select
                 value={knowledgeKind}
                 onChange={(next) => setKnowledgeKind(String(next))}
-                ariaLabel="知识类型"
+                ariaLabel="资料类型"
                 options={[
                   { value: "document", label: "文档" },
                   { value: "faq", label: "FAQ" },
@@ -550,16 +328,16 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
               <TextField
                 value={knowledgeTitle}
                 onChange={setKnowledgeTitle}
-                placeholder="知识标题"
-                aria-label="知识标题"
+                placeholder="资料标题"
+                aria-label="资料标题"
               />
             </div>
             <TextArea
               value={knowledgeContent}
               onChange={setKnowledgeContent}
               rows={3}
-              placeholder="知识内容…"
-              aria-label="知识内容"
+              placeholder="资料内容…"
+              aria-label="资料内容"
             />
             <div className="form-actions-inline">
               <Button
@@ -568,7 +346,7 @@ function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps) {
                 loading={addingKnowledge}
                 onClick={() => void handleAddKnowledge()}
               >
-                添加知识
+                添加资料
               </Button>
             </div>
           </div>

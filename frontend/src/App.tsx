@@ -7,7 +7,6 @@ import { CandidatesPage } from "./pages/CandidatesPage";
 import { ComponentsPage } from "./pages/ComponentsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ImportPage } from "./pages/ImportPage";
-import { JobsPage } from "./pages/JobsPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { ToastViewport } from "./ui";
@@ -20,10 +19,10 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route index element={<DashboardPage />} />
             <Route path="candidates" element={<CandidatesPage />} />
-            <Route path="jobs" element={<JobsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="import" element={<ImportPage />} />
             <Route path="runs" element={<RunsPage />} />
+            <Route path="jobs" element={<Navigate to="/" replace />} />
             <Route path="review" element={<Navigate to="/candidates?view=review" replace />} />
             <Route path="components" element={<ComponentsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />

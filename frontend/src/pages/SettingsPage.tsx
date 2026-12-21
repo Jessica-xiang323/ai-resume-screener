@@ -1,99 +1,124 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
-import { Button, Tag, toast } from "../ui";
-import {
-  IconCheckCircle,
-  IconFilter,
-  IconPlug,
-  IconSpark,
-  IconTag,
-} from "../components/Icons";
+import { useCallback, useEffect, useState } from "react";
+import { Button, NumberField, Select, Tag, toast } from "../ui";
+import { IconSave } from "../components/Icons";
 import { useDirtyContext } from "../context/DirtyContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
 import {
+  feishuAuthStart,
+  feishuCreateBitable,
+  feishuSync,
   getConfig,
+  getFeishuOutbox,
+  getFeishuStatus,
   publishConfig,
-  rollbackConfig,
   saveConfigDraft,
 } from "../lib/api";
-import type { ConfigData, ConfigResponse, ConfigVersion } from "../lib/api";
+import type { ConfigData, FeishuStatus, SyncOutboxItem } from "../lib/api";
 import { getErrorMessage } from "../lib/format";
-import { ModelSection, ThresholdsSection, WeightListSection } from "./settings/BasicConfigSections";
-import { HardFilterSection } from "./settings/HardFilterSection";
-import { IntegrationsSection } from "./settings/IntegrationsSection";
-import { TagsSection } from "./settings/TagsSection";
-import { VersionsSection } from "./settings/VersionsSection";
-import { cloneConfig, parseJsonObject, validateConfigData } from "./settings/configSchema";
 
-type SettingsSection = "rules" | "tags" | "model" | "integrations" | "versions";
-
-interface SettingsNavItem {
-  key: SettingsSection;
-  label: string;
-  desc: string;
-  icon: ReactNode;
-}
-
-const SETTINGS_NAV: SettingsNavItem[] = [
-  { key: "rules", label: "筛选规则", desc: "阈值、权重、Rubric、硬筛", icon: <IconFilter size={16} /> },
-  { key: "tags", label: "标签体系", desc: "画像维度与可选值", icon: <IconTag size={16} /> },
-  { key: "model", label: "模型与数据", desc: "LLM、字段映射、开关", icon: <IconSpark size={16} /> },
-  { key: "integrations", label: "飞书同步", desc: "授权、建表、同步队列", icon: <IconPlug size={16} /> },
-  { key: "versions", label: "版本历史", desc: "草稿、发布、回滚", icon: <IconCheckCircle size={16} /> },
+const DEGREE_OPTIONS = [
+  { value: "none", label: "不限学历" },
+  { value: "college", label: "大专及以上" },
+  { value: "bachelor", label: "本科及以上" },
+  { value: "master", label: "硕士及以上" },
+  { value: "doctor", label: "博士" },
 ];
 
-function mappingTextOf(data: ConfigData): string {
-  return JSON.stringify(data.field_mapping ?? {}, null, 2);
+const DEGREE_VALUES: Record<string, string[]> = {
+  college: ["大专", "本科", "硕士", "博士"],
+  bachelor: ["本科", "硕士", "博士"],
+  master: ["硕士", "博士"],
+  doctor: ["博士"],
+};
+
+function cloneConfig(data: ConfigData): ConfigData {
+  return JSON.parse(JSON.stringify(data)) as ConfigData;
 }
 
-function sectionForError(message: string): SettingsSection | null {
-  if (message.includes("标签")) return "tags";
-  if (
-    message.includes("LLM") ||
-    message.includes("字段映射") ||
-    message.includes("数据源")
-  ) {
-    return "model";
+function degreeChoice(data: ConfigData): string {
+  const conditions = data.hard_filters.groups.flatMap((group) => group.conditions);
+  const condition = conditions.find((item) => item.field === "degree" || item.field === "education.degree");
+  if (!condition || condition.enabled === false) return "none";
+  const values = Array.isArray(condition.values) ? condition.values.map(String) : [];
+  if (values.includes("大专")) return "college";
+  if (values.includes("本科")) return "bachelor";
+  if (values.includes("硕士")) return "master";
+  if (values.includes("博士")) return "doctor";
+  return "none";
+}
+
+function applyDegreeChoice(data: ConfigData, choice: string): ConfigData {
+  const groups = data.hard_filters.groups.map((group) => ({
+    logic: group.logic,
+    conditions: group.conditions.map((condition) => ({
+      ...condition,
+      values: Array.isArray(condition.values) ? [...condition.values] : undefined,
+    })),
+  }));
+  const target = groups
+    .flatMap((group) => group.conditions)
+    .find((item) => item.field === "degree" || item.field === "education.degree");
+
+  if (target) {
+    if (choice === "none") {
+      target.enabled = false;
+    } else {
+      target.enabled = true;
+      target.operator = "in";
+      target.values = [...DEGREE_VALUES[choice]];
+    }
+  } else if (choice !== "none") {
+    const condition = {
+      field: "degree",
+      operator: "in",
+      label: "学历要求",
+      enabled: true,
+      values: [...DEGREE_VALUES[choice]],
+    };
+    if (groups.length === 0) groups.push({ logic: "and", conditions: [condition] });
+    else groups[0].conditions.push(condition);
   }
-  if (
-    message.includes("阈值") ||
-    message.includes("人才池") ||
-    message.includes("权重") ||
-    message.includes("Rubric") ||
-    message.includes("质量评分") ||
-    message.includes("硬筛")
-  ) {
-    return "rules";
+  return { ...data, hard_filters: { groups } };
+}
+
+function safeHttpUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : null;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 export function SettingsPage() {
-  const [config, setConfig] = useState<ConfigResponse | null>(null);
+  const scopeRef = usePageAnimations();
+  const { setDirty } = useDirtyContext();
   const [draft, setDraft] = useState<ConfigData | null>(null);
-  const [mappingText, setMappingText] = useState("");
-  const [mappingError, setMappingError] = useState<string | null>(null);
-  const [active, setActive] = useState<SettingsSection>("rules");
+  const [baseline, setBaseline] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<"save" | "publish" | null>(null);
-  const { setDirty } = useDirtyContext();
-  const scopeRef = usePageAnimations();
+  const [saving, setSaving] = useState(false);
 
-  const applyConfig = useCallback((next: ConfigResponse) => {
-    const source = next.draft?.data ?? next.published.data;
-    const cloned = cloneConfig(source);
-    setConfig(next);
+  const [feishu, setFeishu] = useState<FeishuStatus | null>(null);
+  const [outbox, setOutbox] = useState<SyncOutboxItem[]>([]);
+  const [feishuBusy, setFeishuBusy] = useState<string | null>(null);
+  const [feishuError, setFeishuError] = useState<string | null>(null);
+  const [flowUrl, setFlowUrl] = useState<string | null>(null);
+  const [authPending, setAuthPending] = useState(false);
+
+  const applyConfig = useCallback((data: ConfigData) => {
+    const cloned = cloneConfig(data);
     setDraft(cloned);
-    setMappingText(mappingTextOf(cloned));
-    setMappingError(null);
+    setBaseline(JSON.stringify(cloned));
   }, []);
 
-  const load = useCallback(async () => {
+  const loadConfig = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      applyConfig(await getConfig());
+      const response = await getConfig();
+      applyConfig(response.published.data);
     } catch (cause) {
       setLoadError(getErrorMessage(cause));
     } finally {
@@ -101,17 +126,33 @@ export function SettingsPage() {
     }
   }, [applyConfig]);
 
+  const loadFeishu = useCallback(async (silent = false) => {
+    try {
+      const [status, items] = await Promise.all([getFeishuStatus(), getFeishuOutbox()]);
+      setFeishu(status);
+      setOutbox(items);
+      setFeishuError(null);
+    } catch (cause) {
+      if (!silent) setFeishuError(getErrorMessage(cause));
+    }
+  }, []);
+
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadConfig();
+    void loadFeishu();
+  }, [loadConfig, loadFeishu]);
 
-  const baseline = config?.draft?.data ?? config?.published?.data ?? null;
-  const baselineMappingText = baseline ? mappingTextOf(baseline) : "";
+  useEffect(() => {
+    if (!authPending) return undefined;
+    const timer = window.setInterval(() => void loadFeishu(true), 2000);
+    return () => window.clearInterval(timer);
+  }, [authPending, loadFeishu]);
 
-  const dirty = useMemo(() => {
-    if (!draft || !baseline) return false;
-    return JSON.stringify(draft) !== JSON.stringify(baseline) || mappingText !== baselineMappingText;
-  }, [draft, baseline, mappingText, baselineMappingText]);
+  useEffect(() => {
+    if (feishu?.connected && authPending) setAuthPending(false);
+  }, [feishu?.connected, authPending]);
+
+  const dirty = draft !== null && JSON.stringify(draft) !== baseline;
 
   useEffect(() => {
     setDirty("settings", dirty);
@@ -128,213 +169,271 @@ export function SettingsPage() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
-  function handleMappingChange(text: string) {
-    setMappingText(text);
-    try {
-      parseJsonObject(text, "字段映射");
-      setMappingError(null);
-    } catch (cause) {
-      setMappingError(getErrorMessage(cause));
-    }
+  function patch(partial: Partial<ConfigData>) {
+    setDraft((previous) => (previous ? { ...previous, ...partial } : previous));
   }
 
-  function buildEditableConfig(): { data: ConfigData | null; error: string | null } {
-    if (!draft) return { data: null, error: "配置尚未加载" };
-    if (mappingError) return { data: null, error: mappingError };
-    try {
-      const mapping = parseJsonObject(mappingText, "字段映射");
-      const data = {
-        ...draft,
-        field_mapping: mapping as ConfigData["field_mapping"],
-      };
-      const error = validateConfigData(data);
-      return { data: error ? null : data, error };
-    } catch (cause) {
-      return { data: null, error: getErrorMessage(cause) };
-    }
-  }
-
-  async function saveDraftAndMaybePublish(publish: boolean) {
-    const { data, error } = buildEditableConfig();
-    if (error || !data) {
-      const section = error ? sectionForError(error) : null;
-      if (section) setActive(section);
-      toast.error(error ?? "配置校验失败");
+  async function handleSave() {
+    if (!draft) return;
+    const match = Number(draft.match_threshold);
+    const minQuality = Number(draft.talent_pool.min_quality);
+    if (!Number.isFinite(match) || match < 0 || match > 100) {
+      toast.error("匹配通过分需为 0-100");
       return;
     }
-    setBusy(publish ? "publish" : "save");
+    if (!Number.isFinite(minQuality) || minQuality < 0 || minQuality > 100) {
+      toast.error("人才池最低质量分需为 0-100");
+      return;
+    }
+    setSaving(true);
     try {
-      const noteText = publish && config?.draft ? config.draft.note : "";
-      await saveConfigDraft(data, noteText);
-      if (publish) {
-        await publishConfig(noteText);
-        toast.success("已保存并发布，新筛选任务将使用此配置");
-      } else {
-        toast.success("草稿已保存");
-      }
-      applyConfig(await getConfig());
+      await saveConfigDraft(draft, "保存设置");
+      await publishConfig("保存设置");
+      const response = await getConfig();
+      applyConfig(response.published.data);
+      toast.success("设置已保存");
     } catch (cause) {
       toast.error(getErrorMessage(cause));
     } finally {
-      setBusy(null);
+      setSaving(false);
     }
   }
 
-  async function handleRollback(versionId: number) {
-    await rollbackConfig(versionId);
-    applyConfig(await getConfig());
-  }
-
-  function handleLoadVersion(version: ConfigVersion) {
-    const cloned = cloneConfig(version.data);
-    setDraft(cloned);
-    setMappingText(mappingTextOf(cloned));
-    setMappingError(null);
-  }
-
-  function renderSection() {
-    if (!config || !draft) return null;
-    switch (active) {
-      case "rules":
-        return (
-          <>
-            <ThresholdsSection value={draft} onChange={setDraft} />
-            <WeightListSection
-              title="软筛权重"
-              description="按维度对岗位匹配度打 1-5 分，后端按权重计算 0-100 的匹配分。"
-              items={draft.soft_weights}
-              itemLabel="维度"
-              onChange={(items) => setDraft({ ...draft, soft_weights: items })}
-            />
-            <WeightListSection
-              title="质量评分 Rubric"
-              description="与岗位无关的综合质量维度，用于人才池判断。"
-              items={draft.quality_rubric}
-              itemLabel="评分项"
-              onChange={(items) => setDraft({ ...draft, quality_rubric: items })}
-            />
-            <HardFilterSection value={draft} onChange={setDraft} />
-          </>
-        );
-      case "tags":
-        return <TagsSection value={draft} onChange={setDraft} />;
-      case "model":
-        return (
-          <ModelSection
-            value={draft}
-            onChange={setDraft}
-            apiKeyConfigured={config.llm.api_key_configured}
-            mappingText={mappingText}
-            mappingError={mappingError}
-            onMappingChange={handleMappingChange}
-          />
-        );
-      case "integrations":
-        return <IntegrationsSection />;
-      case "versions":
-        return (
-          <VersionsSection
-            config={config}
-            onRollback={handleRollback}
-            onLoadVersion={handleLoadVersion}
-          />
-        );
-      default:
-        return null;
+  async function handleAuth() {
+    setFeishuBusy("auth");
+    setFeishuError(null);
+    try {
+      const result = await feishuAuthStart();
+      const url = safeHttpUrl(result.url);
+      setFlowUrl(url);
+      if (url) {
+        window.open(url, "_blank", "noopener,noreferrer");
+        toast.info("已打开飞书授权页，完成后状态会自动更新");
+      } else {
+        toast.info("授权流程已启动");
+      }
+      setAuthPending(true);
+    } catch (cause) {
+      const message = getErrorMessage(cause);
+      setFeishuError(message);
+      toast.error(message);
+    } finally {
+      setFeishuBusy(null);
     }
   }
+
+  async function handleCreateTable() {
+    setFeishuBusy("bitable");
+    setFeishuError(null);
+    try {
+      const result = await feishuCreateBitable("AI 简历初筛");
+      toast.success(result.reused ? "已存在同步表格" : "同步表格已创建");
+      await loadFeishu(true);
+    } catch (cause) {
+      const message = getErrorMessage(cause);
+      setFeishuError(message);
+      toast.error(message);
+    } finally {
+      setFeishuBusy(null);
+    }
+  }
+
+  async function handleSync() {
+    setFeishuBusy("sync");
+    setFeishuError(null);
+    try {
+      const result = await feishuSync();
+      if (result.disabled) {
+        toast.error("飞书同步已被关闭");
+      } else {
+        toast.success(
+          `已同步 ${result.synced} 条${result.failed ? `，失败 ${result.failed} 条` : ""}`,
+        );
+      }
+      await loadFeishu(true);
+    } catch (cause) {
+      const message = getErrorMessage(cause);
+      setFeishuError(message);
+      toast.error(message);
+    } finally {
+      setFeishuBusy(null);
+    }
+  }
+
+  const meta = feishu?.meta ?? {};
+  const configured = Boolean(meta.base_token && meta.passed_table_id && meta.talent_table_id);
+  const pendingCount = outbox.filter(
+    (item) => item.status === "pending" || item.status === "failed",
+  ).length;
+  const syncedCount = outbox.filter((item) => item.status === "synced").length;
+  const failedCount = outbox.filter((item) => item.status === "failed").length;
 
   return (
-    <div className="settings-page" ref={scopeRef}>
+    <div className="settings-page simple-settings" ref={scopeRef}>
       <div className="page-heading-row" data-reveal>
         <div>
-          <div className="eyebrow">设置</div>
           <h1 className="page-title">设置</h1>
-          <p className="page-desc">筛选规则、标签与飞书同步，保存并发布后对新筛选任务生效。</p>
+          <p className="page-desc">只保留常用项：筛选分数与飞书同步。</p>
         </div>
-        {config && (
-          <Tag size="md" tone={dirty ? "orange" : config.draft ? "blue" : "green"}>
-            {dirty
-              ? "有未保存修改"
-              : config.draft
-                ? `草稿 v${config.draft.version} 待发布`
-                : `已发布 v${config.published.version}`}
-          </Tag>
-        )}
+        <div className="heading-actions">
+          {dirty && <span className="save-hint">有未保存修改</span>}
+          <Button
+            variant="primary"
+            icon={<IconSave size={15} />}
+            loading={saving}
+            disabled={!draft || !dirty}
+            onClick={() => void handleSave()}
+          >
+            保存设置
+          </Button>
+        </div>
       </div>
 
-      {loading && !config && <div className="state-panel">正在加载配置…</div>}
-      {loadError && !config && (
+      {loading && !draft && <div className="state-panel">正在加载…</div>}
+      {loadError && !draft && (
         <div className="state-panel error">
-          <span>无法加载配置：{loadError}</span>
-          <Button variant="secondary" size="sm" onClick={() => void load()}>
+          <span>无法加载设置：{loadError}</span>
+          <Button variant="secondary" size="sm" onClick={() => void loadConfig()}>
             重试
           </Button>
         </div>
       )}
 
-      {config && draft && (
-        <>
-          <div className="settings-layout" data-reveal>
-            <nav className="settings-nav" aria-label="设置分类">
-              <div className="settings-nav-label">配置</div>
-              {SETTINGS_NAV.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`settings-nav-item${active === item.key ? " active" : ""}`}
-                  onClick={() => setActive(item.key)}
-                >
-                  <span className="settings-nav-icon">{item.icon}</span>
-                  <span className="settings-nav-copy">
-                    <span className="settings-nav-title">{item.label}</span>
-                    <span className="settings-nav-desc">{item.desc}</span>
-                  </span>
-                </button>
-              ))}
-            </nav>
+      {draft && (
+        <div className="settings-cards" data-reveal>
+          <section className="settings-card">
+            <div className="settings-card-head">
+              <h2>筛选标准</h2>
+              <p>AI 建议通过或淘汰时使用的分数线。</p>
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">匹配通过分</div>
+                <div className="setting-hint">岗位匹配分达到该值，AI 建议通过</div>
+              </div>
+              <NumberField
+                min={0}
+                max={100}
+                value={draft.match_threshold}
+                onChange={(value) => patch({ match_threshold: value })}
+                ariaLabel="匹配通过分"
+              />
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">学历要求</div>
+                <div className="setting-hint">低于该学历的候选人直接淘汰</div>
+              </div>
+              <Select
+                ariaLabel="学历要求"
+                value={degreeChoice(draft)}
+                onChange={(value) =>
+                  setDraft((previous) =>
+                    previous ? applyDegreeChoice(previous, String(value)) : previous,
+                  )
+                }
+                options={DEGREE_OPTIONS}
+              />
+            </div>
+          </section>
 
-            <div className="settings-content">
-              <div className="settings-pane" key={active}>
-                {renderSection()}
+          <section className="settings-card">
+            <div className="settings-card-head">
+              <h2>人才池</h2>
+              <p>与岗位不匹配但质量不错的人，会进入人才池。</p>
+            </div>
+            <div className="setting-row">
+              <div>
+                <div className="setting-label">最低质量分</div>
+                <div className="setting-hint">质量分达到该值才进入人才池</div>
+              </div>
+              <NumberField
+                min={0}
+                max={100}
+                value={draft.talent_pool.min_quality}
+                onChange={(value) =>
+                  patch({ talent_pool: { ...draft.talent_pool, min_quality: value } })
+                }
+                ariaLabel="人才池最低质量分"
+              />
+            </div>
+          </section>
+
+          <section className="settings-card">
+            <div className="settings-card-head">
+              <h2>飞书同步</h2>
+              <p>审核通过或加入人才池后，自动写入飞书多维表格。</p>
+            </div>
+            <div className="setting-row feishu-setting-row">
+              <div className="feishu-state">
+                <span className="feishu-logo">飞</span>
+                <div>
+                  <div className="setting-label">
+                    {!feishu
+                      ? "正在检查飞书状态…"
+                      : !feishu.installed
+                        ? "未检测到 lark-cli"
+                        : configured
+                          ? "已连接，同步表格就绪"
+                          : feishu.connected
+                            ? "飞书已授权"
+                            : "飞书未授权"}
+                  </div>
+                  <div className="setting-hint">
+                    {!feishu
+                      ? ""
+                      : !feishu.installed
+                        ? "请先安装 lark-cli 后刷新页面"
+                        : configured
+                          ? `待同步 ${pendingCount} 条 · 已同步 ${syncedCount} 条${failedCount ? ` · 失败 ${failedCount} 条` : ""}`
+                          : feishu.connected
+                            ? "下一步：创建「初筛通过跟进」和「人才池」两张表"
+                            : "点击右侧按钮完成浏览器授权"}
+                  </div>
+                </div>
+              </div>
+              <div className="feishu-action">
+                {feishu?.installed && !feishu.connected && (
+                  <Button
+                    variant="primary"
+                    loading={feishuBusy === "auth"}
+                    onClick={() => void handleAuth()}
+                  >
+                    连接飞书
+                  </Button>
+                )}
+                {feishu?.connected && !configured && (
+                  <Button
+                    variant="primary"
+                    loading={feishuBusy === "bitable"}
+                    onClick={() => void handleCreateTable()}
+                  >
+                    创建同步表格
+                  </Button>
+                )}
+                {feishu?.connected && configured && (
+                  <Button
+                    variant="primary"
+                    loading={feishuBusy === "sync"}
+                    disabled={pendingCount === 0}
+                    onClick={() => void handleSync()}
+                  >
+                    {pendingCount > 0 ? "同步到飞书" : "已全部同步"}
+                  </Button>
+                )}
+                {feishu && !feishu.installed && <Tag tone="orange">未安装</Tag>}
               </div>
             </div>
-          </div>
-
-          <div className="settings-save-bar">
-            <div className="save-bar-status">
-              <span className={`status-dot${dirty ? " dirty" : ""}`} />
-              <span>
-                {dirty
-                  ? "修改尚未保存"
-                  : config.draft
-                    ? `草稿 v${config.draft.version} 已保存，尚未发布`
-                    : `与已发布 v${config.published.version} 一致`}
-              </span>
-            </div>
-            <div className="save-bar-actions">
-              <Button
-                variant="secondary"
-                size="lg"
-                loading={busy === "save"}
-                disabled={busy !== null || !dirty}
-                onClick={() => void saveDraftAndMaybePublish(false)}
-              >
-                保存草稿
-              </Button>
-              <Button
-                variant="primary"
-                size="lg"
-                icon={<IconCheckCircle size={15} />}
-                loading={busy === "publish"}
-                disabled={busy !== null}
-                onClick={() => void saveDraftAndMaybePublish(true)}
-              >
-                保存并发布
-              </Button>
-            </div>
-          </div>
-        </>
+            {flowUrl && (
+              <div className="flow-link-row">
+                <a className="flow-link" href={flowUrl} target="_blank" rel="noopener noreferrer">
+                  打开飞书授权页面 ↗
+                </a>
+              </div>
+            )}
+            {feishuError && <div className="setting-error">{feishuError}</div>}
+          </section>
+        </div>
       )}
     </div>
   );

@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { useCommandPalette } from "../context/CommandPaletteContext";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
 import {
-  IconBriefcase,
   IconHome,
   IconImport,
   IconPlus,
@@ -50,13 +49,6 @@ export function CommandPalette() {
         action: () => go("/candidates"),
       },
       {
-        id: "jobs",
-        label: "岗位",
-        hint: "岗位 JD、知识库与开始筛选",
-        icon: <IconBriefcase size={16} />,
-        action: () => go("/jobs"),
-      },
-      {
         id: "import",
         label: "导入简历",
         hint: "上传文件或粘贴简历文本",
@@ -66,14 +58,14 @@ export function CommandPalette() {
       {
         id: "new-job",
         label: "新建岗位",
-        hint: "打开新建岗位表单",
+        hint: "在工作台打开新建岗位表单",
         icon: <IconPlus size={16} />,
-        action: () => go("/jobs?new=1"),
+        action: () => go("/?new=1"),
       },
       {
         id: "settings",
         label: "设置",
-        hint: "筛选规则、标签、模型与飞书同步",
+        hint: "筛选分数与飞书同步",
         icon: <IconSettings size={16} />,
         action: () => go("/settings"),
       },

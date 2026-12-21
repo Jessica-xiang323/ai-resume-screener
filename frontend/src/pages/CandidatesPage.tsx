@@ -112,17 +112,6 @@ export function CandidatesPage() {
       ),
     },
     {
-      key: "contact",
-      header: "联系方式",
-      width: 210,
-      render: (record) => (
-        <div>
-          <div className="edu-degree">{record.phone || "未留电话"}</div>
-          <div className="table-person-sub">{record.email || "未留邮箱"}</div>
-        </div>
-      ),
-    },
-    {
       key: "match",
       header: "匹配分",
       width: 110,
@@ -136,15 +125,6 @@ export function CandidatesPage() {
           </div>
         );
       },
-    },
-    {
-      key: "quality",
-      header: "质量分",
-      width: 90,
-      sortValue: (record) => record.latest_evaluation?.quality_score ?? -1,
-      render: (record) => (
-        <span className="quality-score">{record.latest_evaluation?.quality_score ?? "—"}</span>
-      ),
     },
     {
       key: "tags",
@@ -200,7 +180,6 @@ export function CandidatesPage() {
     <div className="candidates-page" ref={scopeRef}>
       <div className="page-heading-row" data-reveal>
         <div>
-          <div className="eyebrow">候选人</div>
           <h1 className="page-title">候选人</h1>
           <p className="page-desc">点击候选人查看评估证据并直接完成审核。</p>
         </div>
@@ -224,16 +203,18 @@ export function CandidatesPage() {
               onChange={setView}
               ariaLabel="候选人视图"
             />
-            <Select
-              className="table-select"
-              ariaLabel="按岗位筛选"
-              value={jobId}
-              onChange={(value) => setJobId(String(value))}
-              options={[
-                { value: "", label: "全部岗位" },
-                ...jobs.map((job) => ({ value: String(job.id), label: job.title })),
-              ]}
-            />
+            {jobs.length > 1 && (
+              <Select
+                className="table-select"
+                ariaLabel="按岗位筛选"
+                value={jobId}
+                onChange={(value) => setJobId(String(value))}
+                options={[
+                  { value: "", label: "全部岗位" },
+                  ...jobs.map((job) => ({ value: String(job.id), label: job.title })),
+                ]}
+              />
+            )}
           </div>
           <div className="table-toolbar-right">
             <span className="muted-text">{loading ? "加载中…" : `${rows.length} 位`}</span>

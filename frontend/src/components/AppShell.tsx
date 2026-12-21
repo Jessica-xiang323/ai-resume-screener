@@ -1,64 +1,56 @@
 import { useRef } from "react";
-import type { MouseEvent, ReactNode } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import type { MouseEvent } from "react";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useCommandPalette } from "../context/CommandPaletteContext";
 import { useDirtyContext } from "../context/DirtyContext";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
-import {
-  IconBriefcase,
-  IconHome,
-  IconSearch,
-  IconSettings,
-  IconUsers,
-} from "./Icons";
+import { IconSearch } from "./Icons";
 
-interface NavItem {
+interface NavTab {
+  key: "home" | "candidates" | "settings";
   to: string;
   label: string;
-  icon: ReactNode;
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { to: "/", label: "工作台", icon: <IconHome size={19} /> },
-  { to: "/candidates", label: "候选人", icon: <IconUsers size={19} /> },
-  { to: "/jobs", label: "岗位", icon: <IconBriefcase size={19} /> },
-  { to: "/settings", label: "设置", icon: <IconSettings size={19} /> },
+const NAV_TABS: NavTab[] = [
+  { key: "home", to: "/", label: "工作台" },
+  { key: "candidates", to: "/candidates", label: "候选人" },
+  { key: "settings", to: "/settings", label: "设置" },
 ];
 
-const PAGE_META: Record<string, { title: string; subtitle: string }> = {
-  "/": { title: "工作台", subtitle: "待审核与岗位进度" },
-  "/candidates": { title: "候选人", subtitle: "候选池与评估画像" },
-  "/jobs": { title: "岗位", subtitle: "JD 与筛选任务" },
-  "/settings": { title: "设置", subtitle: "筛选规则与飞书同步" },
-  "/import": { title: "导入简历", subtitle: "上传、解析与查看简历" },
-  "/runs": { title: "筛选任务", subtitle: "任务进度与评估明细" },
-  "/components": { title: "组件规范", subtitle: "Apple HIG 自研组件" },
-};
+function activeTab(pathname: string): NavTab["key"] | null {
+  if (pathname.startsWith("/candidates")) return "candidates";
+  if (pathname.startsWith("/settings")) return "settings";
+  if (pathname === "/" || pathname.startsWith("/import") || pathname.startsWith("/runs")) {
+    return "home";
+  }
+  return null;
+}
 
 export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isDirty } = useDirtyContext();
   const { open: openPalette } = useCommandPalette();
-  const meta = PAGE_META[location.pathname] ?? PAGE_META["/"];
   const shellRef = useRef<HTMLDivElement>(null);
+  const currentTab = activeTab(location.pathname);
 
   useGSAP(
     () => {
       if (prefersReducedMotion()) return;
       const targets = gsap.utils.toArray<HTMLElement>(
-        ".brand, .nav-item, .sidebar-status, .topbar-heading, .topbar-actions",
+        ".app-brand, .top-nav-item, .app-nav-right",
         shellRef.current,
       );
       gsap.fromTo(
         targets,
-        { autoAlpha: 0, y: 8 },
+        { autoAlpha: 0, y: -6 },
         {
           autoAlpha: 1,
           y: 0,
-          duration: 0.45,
+          duration: 0.4,
           ease: "power3.out",
-          stagger: 0.045,
+          stagger: 0.04,
           clearProps: "opacity,visibility,transform",
         },
       );
@@ -80,63 +72,50 @@ export function AppShell() {
   }
 
   return (
-    <div className="app-shell" ref={shellRef}>
-      <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-logo-wrap">
-            <img
-              src={`${import.meta.env.BASE_URL}logo.png`}
-              alt="AI 初筛工作台"
-              className="brand-logo"
-            />
-          </span>
-          <div className="brand-copy">
-            <div className="brand-name">AI 初筛工作台</div>
-            <div className="brand-sub">Resume Intelligence</div>
-          </div>
-        </div>
+    <div className="top-shell" ref={shellRef}>
+      <header className="app-nav">
+        <div className="app-nav-inner">
+          <Link
+            to="/"
+            className="brand app-brand"
+            onClick={(event) => navigateWithGuard("/", event)}
+          >
+            <span className="brand-logo-wrap">
+              <img
+                src={`${import.meta.env.BASE_URL}logo.png`}
+                alt="AI 初筛工作台"
+                className="brand-logo"
+              />
+            </span>
+            <span className="brand-name">AI 初筛工作台</span>
+          </Link>
 
-        <div className="nav-label">工作空间</div>
-        <nav className="sidebar-nav" aria-label="主导航">
-          {NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.to === "/"}
-              onClick={(event) => navigateWithGuard(item.to, event)}
-              className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
-            >
-              <span className="nav-icon">{item.icon}</span>
-              <span className="nav-title">{item.label}</span>
-            </NavLink>
-          ))}
-        </nav>
+          <nav className="top-nav" aria-label="主导航">
+            {NAV_TABS.map((tab) => (
+              <Link
+                key={tab.key}
+                to={tab.to}
+                className={`top-nav-item${currentTab === tab.key ? " active" : ""}`}
+                onClick={(event) => navigateWithGuard(tab.to, event)}
+              >
+                {tab.label}
+              </Link>
+            ))}
+          </nav>
 
-        <div className="sidebar-status">
-          <span className="status-dot" />
-          本地已连接
-        </div>
-      </aside>
-
-      <div className="main-column">
-        <header className="topbar">
-          <div className="topbar-heading">
-            <h2>{meta.title}</h2>
-            <span className="topbar-sub">{meta.subtitle}</span>
-          </div>
-          <div className="topbar-actions">
+          <div className="app-nav-right">
             <button type="button" className="command-trigger" onClick={openPalette}>
               <IconSearch size={14} />
-              <span>搜索或跳转</span>
+              <span>搜索</span>
               <kbd>⌘K</kbd>
             </button>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main className="page-content">
-          <Outlet />
-        </main>
-      </div>
+      <main className="page-content">
+        <Outlet />
+      </main>
     </div>
   );
 }

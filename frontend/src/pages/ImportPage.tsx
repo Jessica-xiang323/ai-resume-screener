@@ -168,7 +168,7 @@ export function ImportPage() {
         <div>
           <div className="table-person-name">{doc.filename}</div>
           <div className="table-person-sub">
-            候选人 {doc.candidate_name || `#${doc.candidate_id}`} · {doc.parser_version}
+            候选人 {doc.candidate_name || `#${doc.candidate_id}`}
           </div>
         </div>
       ),
@@ -403,7 +403,7 @@ function ResumeDrawer({ resumeId, onClose }: { resumeId: number; onClose: () => 
       title={detail?.filename ?? `简历 #${resumeId}`}
       subtitle={
         detail
-          ? `候选人 #${detail.candidate_id} · ${detail.parser_version} · ${formatTime(detail.created_at)}`
+          ? `候选人 #${detail.candidate_id} · ${formatTime(detail.created_at)}`
           : undefined
       }
       onClose={onClose}

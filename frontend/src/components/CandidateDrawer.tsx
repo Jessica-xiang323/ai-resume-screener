@@ -104,7 +104,10 @@ function EvaluationDetails({ evaluation }: { evaluation: Evaluation }) {
         )}
       </section>
 
-      <section className="drawer-section drawer-reveal">
+      <details className="drawer-details drawer-reveal">
+        <summary>查看评分依据、硬筛结果与面试追问</summary>
+        <div className="drawer-details-body">
+      <section className="drawer-section">
         <h3>硬筛结果</h3>
         <div className="hard-result-list">
           {(hard?.triggered ?? []).map((item, index) => (
@@ -136,20 +139,20 @@ function EvaluationDetails({ evaluation }: { evaluation: Evaluation }) {
         </div>
       </section>
 
-      <section className="drawer-section drawer-reveal">
+      <section className="drawer-section">
         <h3>岗位匹配评估</h3>
         {soft?.summary && <p className="eval-summary">{soft.summary}</p>}
         <DimList title="" items={parseDimensions(evaluation.soft_result)} />
       </section>
 
-      <section className="drawer-section drawer-reveal">
+      <section className="drawer-section">
         <h3>候选人质量评估</h3>
         {quality?.summary && <p className="eval-summary">{quality.summary}</p>}
         <DimList title="" items={parseDimensions(evaluation.quality_result)} />
       </section>
 
       {(followups.highlight.length > 0 || followups.risk.length > 0) && (
-        <section className="drawer-section drawer-reveal">
+        <section className="drawer-section">
           <h3>建议面试追问</h3>
           <div className="followup-list">
             {followups.highlight.map((item, index) => (
@@ -173,6 +176,8 @@ function EvaluationDetails({ evaluation }: { evaluation: Evaluation }) {
           </div>
         </section>
       )}
+        </div>
+      </details>
     </>
   );
 }
@@ -349,9 +354,7 @@ export function CandidateDrawer({ candidateId, onClose, onReviewed }: CandidateD
                 <details className="resume-doc" key={doc.id}>
                   <summary>
                     <span className="resume-doc-name">{doc.filename}</span>
-                    <span className="table-person-sub">
-                      {doc.parser_version} · {formatTime(doc.created_at)}
-                    </span>
+                    <span className="table-person-sub">{formatTime(doc.created_at)}</span>
                   </summary>
                   <pre className="markdown-block">{doc.markdown_text}</pre>
                 </details>

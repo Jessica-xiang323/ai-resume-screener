@@ -163,12 +163,7 @@ export function RunsPage() {
       key: "id",
       header: "任务",
       width: 110,
-      render: (run) => (
-        <div>
-          <div className="table-person-name">#{run.id}</div>
-          <div className="table-person-sub">配置 v{run.config_version_id}</div>
-        </div>
-      ),
+      render: (run) => <div className="table-person-name">#{run.id}</div>,
     },
     {
       key: "job",
@@ -424,7 +419,7 @@ function RunDetailDrawer({ runId, jobTitle, onClose, onOpenCandidate }: RunDetai
       title={run ? `筛选任务 #${run.id}` : `筛选任务 #${runId}`}
       subtitle={
         run
-          ? `${jobTitle.get(run.job_id) ?? `岗位 #${run.job_id}`} · 配置 v${run.config_version_id} · ${formatTime(run.created_at)}`
+          ? `${jobTitle.get(run.job_id) ?? `岗位 #${run.job_id}`} · ${formatTime(run.created_at)}`
           : "加载中"
       }
       onClose={onClose}
