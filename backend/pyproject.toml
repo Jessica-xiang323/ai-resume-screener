@@ -1,0 +1,10 @@
+[project]
+name = "ai-resume-screener-backend"
+version = "0.1.0"
+description = "Configuration-driven resume screening and tagging backend"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"

@@ -1,0 +1,100 @@
+"""OpenAI-compatible LLM client wrapper.
+
+Phase 0 ports the existing Zhipu GLM wrapper into the backend, reading settings
+from ``app.core.config``. Only the OpenAI SDK is used; provider/model/base_url
+become settings-page configurable in Phase 2.
+"""
+
+import json
+import time
+from typing import Any
+
+from openai import OpenAI
+from openai.types.chat import ChatCompletion
+
+from app.core.config import settings
+
+_client: OpenAI | None = None
+_clients: dict[str, OpenAI] = {}
+
+
+def reset_client() -> None:
+    """Clear the cached OpenAI clients (used by tests and config changes)."""
+    global _client
+    _client = None
+    _clients.clear()
+
+
+def _extract_text(resp: Any) -> str:
+    """Extract assistant text from an OpenAI response with a defensive check."""
+    if not isinstance(resp, ChatCompletion):
+        raise RuntimeError(
+            f"API 返回了非预期类型 {type(resp).__name__}，请检查 llm_base_url 是否为 OpenAI 兼容接口地址"
+        )
+    content = resp.choices[0].message.content
+    if not content:
+        raise RuntimeError("LLM 返回了空内容")
+    return content
+
+
+def _build_client(base_url: str) -> OpenAI:
+    api_key = settings.resolve_llm_api_key()
+    if not api_key:
+        raise RuntimeError(
+            "未检测到有效的 LLM API key，请在 .env 中配置 ZHIPU_API_KEY 或 OPENAI_API_KEY"
+        )
+    return OpenAI(api_key=api_key, base_url=base_url)
+
+
+def get_client(base_url: str | None = None) -> OpenAI:
+    """Return a cached OpenAI client for the given base URL."""
+    global _client
+    url = (base_url or settings.llm_base_url).strip() or settings.llm_base_url
+    if not base_url or url == settings.llm_base_url:
+        if _client is None:
+            _client = _build_client(url)
+        return _client
+    if url not in _clients:
+        _clients[url] = _build_client(url)
+    return _clients[url]
+
+
+def chat_json(
+    system_prompt: str,
+    user_content: str,
+    llm_config: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Call the model in JSON mode and parse the reply into a dict.
+
+    ``llm_config`` comes from the published/run config snapshot (model, base_url);
+    the API key is always read server-side from settings/environment.
+    """
+    config = llm_config or {}
+    base_url = str(config.get("base_url") or "").strip() or None
+    model = str(config.get("model") or settings.llm_model)
+    client = get_client(base_url) if base_url else get_client()
+    last_error: Exception | None = None
+
+    for attempt in range(settings.llm_max_retries + 1):
+        try:
+            resp = client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_content},
+                ],
+                response_format={"type": "json_object"},
+                temperature=0.2,
+            )
+            parsed = json.loads(_extract_text(resp))
+            if not isinstance(parsed, dict):
+                raise ValueError("LLM 返回的 JSON 顶层必须是对象")
+            return parsed
+        except Exception as exc:  # network, rate-limit, JSON parse errors -> retry
+            last_error = exc
+            if attempt < settings.llm_max_retries:
+                time.sleep(settings.llm_retry_interval)
+
+    raise RuntimeError(
+        f"chat_json 调用失败（已重试 {settings.llm_max_retries} 次）: {last_error}"
+    )
