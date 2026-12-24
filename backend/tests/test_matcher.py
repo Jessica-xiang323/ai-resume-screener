@@ -14,6 +14,7 @@ def test_parse_jd_validates_golden_response(
     result = matcher.parse_jd(sample_jd_text)
     assert result["position"] == "AI 产品经理实习生"
     assert len(result["must_have"]) == 3
+    assert len(result["responsibilities"]) == 2
 
 
 def test_match_returns_validated_score(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -2,12 +2,14 @@ import { useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useCommandPalette } from "../context/CommandPaletteContext";
+import { useAuth } from "../context/AuthContext";
 import { useDirtyContext } from "../context/DirtyContext";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
-import { IconHome, IconSearch, IconSettings, IconUsers } from "./Icons";
+import { Avatar } from "@astryxdesign/core/Avatar";
+import { IconChat, IconHome, IconSearch, IconSettings, IconUsers } from "./Icons";
 
 interface NavTab {
-  key: "home" | "candidates" | "settings";
+  key: "home" | "candidates" | "assistant" | "settings";
   to: string;
   label: string;
   icon: ReactNode;
@@ -16,11 +18,13 @@ interface NavTab {
 const NAV_TABS: NavTab[] = [
   { key: "home", to: "/", label: "工作台", icon: <IconHome size={16} /> },
   { key: "candidates", to: "/candidates", label: "候选人", icon: <IconUsers size={16} /> },
+  { key: "assistant", to: "/assistant", label: "助手", icon: <IconChat size={16} /> },
   { key: "settings", to: "/settings", label: "设置", icon: <IconSettings size={16} /> },
 ];
 
 function activeTab(pathname: string): NavTab["key"] | null {
   if (pathname.startsWith("/candidates")) return "candidates";
+  if (pathname.startsWith("/assistant")) return "assistant";
   if (pathname.startsWith("/settings")) return "settings";
   if (pathname === "/" || pathname.startsWith("/import") || pathname.startsWith("/runs")) {
     return "home";
@@ -32,6 +36,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const { isDirty } = useDirtyContext();
+  const { user, logout } = useAuth();
   const { open: openPalette } = useCommandPalette();
   const shellRef = useRef<HTMLDivElement>(null);
   const currentTab = activeTab(location.pathname);
@@ -108,11 +113,24 @@ export function AppShell() {
               <span>搜索</span>
               <kbd>⌘K</kbd>
             </button>
+            <Link to="/profile" className="app-user" title={user.email}>
+              <Avatar name={user.email} size={20} tooltip={false} />
+              <span>{user.email}</span>
+            </Link>
+            <button type="button" className="nav-logout" onClick={() => void logout()}>
+              退出
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="page-content">
+      <main
+        className={
+          location.pathname.startsWith("/assistant")
+            ? "page-content page-content-flush"
+            : "page-content"
+        }
+      >
         <Outlet />
       </main>
     </div>

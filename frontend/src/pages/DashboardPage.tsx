@@ -10,6 +10,7 @@ import {
   createRun,
   getDashboard,
   getEvaluations,
+  getJob,
   getJobs,
   getRuns,
 } from "../lib/api";
@@ -77,6 +78,18 @@ export function DashboardPage() {
   }, [load]);
 
   useEffect(() => {
+    const editId = searchParams.get("edit");
+    if (editId) {
+      const id = Number(editId);
+      searchParams.delete("edit");
+      setSearchParams(searchParams, { replace: true });
+      if (Number.isFinite(id)) {
+        getJob(id)
+          .then((job) => setEditingJob(job))
+          .catch((cause) => toast.error(getErrorMessage(cause)));
+      }
+      return;
+    }
     if (searchParams.get("new") === "1") {
       setEditingJob("new");
       searchParams.delete("new");

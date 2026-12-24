@@ -10,13 +10,22 @@
     "typecheck": "tsc -b --pretty false"
   },
   "dependencies": {
+    "@astryxdesign/core": "0.7.33",
+    "@astryxdesign/theme-neutral": "0.7.33",
     "@gsap/react": "^2.1.2",
+    "@hugeicons/core-free-icons": "^4.5.1",
+    "@hugeicons/react": "^1.1.11",
+    "@stylexjs/stylex": "0.19.2",
     "gsap": "^3.15.1",
+    "motion": "^15.0.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^6.30.0"
+    "react-router-dom": "^6.30.0",
+    "tailwindcss": "^4.3.5"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.33",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "^19.0.0",

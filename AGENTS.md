@@ -1,19 +1,19 @@
-# AGENTS.md — 仓库开发指南（面向 AI 编程代理）
+# AGENTS.md — 仓库开发指南
 
-本文件写给在本仓库工作的 AI 编程代理与自动化工具。开始修改前先读本文件与 `docs/` 下相关说明。
+本文件是仓库唯一的通用代理规则源；`CLAUDE.md` 只补充 Claude Code 必要上下文，不重复本文件。`frontend/AGENTS.md` 是 Astryx CLI 生成的组件使用指南。
 
 ## 1. 项目一句话
 
-个人 HR 使用的配置驱动简历初筛工作台：简历解析 → 岗位/业务方需求 → 硬筛 + 软筛 + 质量/标签 → 人工审核 → 飞书插件同步。
+个人 HR 使用的配置驱动简历初筛工作台：简历解析 → 岗位 / 业务方需求 → 硬筛 + 软筛 + 质量 / 标签 → 人工审核 → 飞书 / Moka / 北森插件同步。
 
-- 后端：`backend/`（FastAPI、SQLAlchemy 2、SQLite/Postgres、OpenAI 兼容接口）
-- 前端：`frontend/`（Vite 6、React 19、TypeScript strict、自研 Apple HIG × Linear UI、HashRouter）
-- 数据/凭据：`backend/data/`（已 gitignore）
+- 后端：`backend/`（FastAPI、SQLAlchemy 2、SQLite / Postgres、OpenAI 兼容接口）
+- 前端：`frontend/`（Vite 6、React 19、TypeScript strict、Astryx + Apple HIG 主题、HashRouter）
+- 数据 / 凭据：`backend/data/`（已 gitignore）
 
 ## 2. 常用命令
 
 ```bash
-# 后端测试（当前 34 passed）
+# 后端测试（当前 43 passed）
 cd backend && .venv/bin/pytest -q
 
 # 启动后端
@@ -22,122 +22,134 @@ cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000
 # 前端类型检查 + 构建
 cd frontend && npm run typecheck && npm run build
 
-# 前端开发（默认请求 http://localhost:8000）
+# 前端开发
 cd frontend && npm run dev
-# 指定后端：VITE_API_BASE_URL=http://localhost:8000 npm run dev
 
-# 依赖安装
+# Astryx：改主题后重建；交付前检查
+cd frontend && npx astryx theme build src/themes/apple/appleTheme.ts
+cd frontend && npx astryx doctor --built dist
+
+# 依赖
 cd backend && .venv/bin/pip install -r requirements.txt
 cd frontend && npm install
 ```
 
-完成任何改动前至少运行：受影响端的测试（后端 `pytest`，前端 `typecheck` + `build`）。
+完成任何改动前至少运行：受影响端测试（后端 `pytest`，前端 `typecheck` + `build`）；涉及界面时做浏览器核对。
 
-## 3. 不可协商的约束
+## 3. 不可协商约束
 
-1. **禁止提交真实密钥 / 候选人数据**：`.env`、`backend/data/`、`*.db`、测试凭据文件均已忽略。不要解除忽略或把 key 写进代码/文档/测试。
-2. **API Key 必须加密存储**：通过 `app/core/credentials.py`（Fernet）写入 `backend/data/llm_credentials.json`，权限 0600；API 只返回 `configured` 布尔状态，绝不回显明文。新增厂商 Key 同样走加密存储或环境变量。
-3. **飞书只走官方 `lark-cli`**：凭据由 CLI 保存在系统钥匙串；不要自己保存飞书 token；不要绕过 `feishu.py` 的 CLI 封装。
-4. **飞书/ATS 采用插件结构**：新增集成必须在 `backend/app/plugins/<id>/` 提供 `plugin.json`（含官方 CDN `icon`、`actions`）与 `plugin.py`（`build_state`、`run_action`），通过 `/api/plugins` 暴露。不要在前端写死某插件的专用 API 调用（飞书旧路径仅作兼容）。
-5. **配置版本不暴露给用户**：后端保留 `ConfigVersion` 机制，但前端设置页只有「保存设置」（内部 draft → publish），不展示版本、草稿、发布、回滚、审计、硬筛 DSL、字段映射。
-6. **内部备注不进入同步**：`internal_notes` 仅作评分上下文，不能出现在飞书 payload。
-7. **前端依赖保持精简**：运行时依赖仅 `react`、`react-dom`、`react-router-dom`、`gsap`、`@gsap/react`。不要引入第三方 UI 框架；样式只保留 `src/styles/app.css`（token + 组件）与 `workspace.css`（页面/外壳）。
-8. **下拉菜单必须 Portal**：`src/ui/Select.tsx` 使用 `createPortal` + fixed 定位，避免被卡片或 backdrop 层遮挡。不要改回 absolute。
-9. **图标/厂商图标使用指定来源**：飞书 `https://www.feishu.cn/favicon.ico`；模型厂商图标使用 `@lobehub/icons-static-svg@1.107.0` CDN；Moka/北森使用官方 favicon CDN。
-10. **Moka / 北森走官方远程 MCP + OAuth + 同步**：实现位于 `app/services/mcp_oauth.py`、`app/services/mcp_sync.py` 与 `app/plugins/{moka,beisen}/`；令牌只能通过 `app/core/credentials.py` 加密存储，接口不得返回令牌；同步按 `source + external_id` 幂等去重。
-11. **Prompt 统一放 `backend/app/prompts/*.md`**：不要在 service 中新增内联长 prompt；通过 `load_prompt` / `render_prompt` 加载并更新 `docs/PROMPTS.md`。
-12. **简历导入默认不调用 AI**：`extract_structured` 默认走 `extract_structured_local`，只有显式传入 `chat_fn` 才使用 `resume_extract.md`。
+1. **禁止提交真实密钥 / 候选人数据**：`.env`、`backend/data/`、`*.db`、凭据文件均已忽略。不要解除忽略或把 key 写进代码、文档、测试。
+2. **API Key / OAuth token 必须加密存储**：走 `app/core/credentials.py`（Fernet，`0600`）；API 只返回布尔状态或连接状态，绝不回显明文、不写日志。
+3. **飞书只走官方 `lark-cli`**：token 由 CLI 存在系统钥匙串；不要绕过 `services/feishu.py` 的 CLI 封装。
+4. **外部集成统一走插件**：`backend/app/plugins/<id>/plugin.json`（官方 CDN 图标、`actions` 白名单）+ `plugin.py`（`build_state` / `run_action`），通过 `/api/plugins` 暴露；前端不写死某插件专用请求。`/api/feishu/*`、`/api/connectors` 只做兼容。
+5. **配置版本不暴露给用户**：后端保留 `ConfigVersion`，设置页只有「保存设置」（内部 draft → publish），不展示版本 / 草稿 / 发布 / 回滚 / 审计 / 硬筛 DSL / 字段映射。
+6. **内部备注不进入同步**：`internal_notes` 只用于评分上下文，不得出现在任何同步载荷。
+7. **简历导入默认不调用 AI**：`extract_structured_local` 本地解析；图片 / 扫描版 PDF 走本地 `tesseract` OCR；只有显式传入 `chat_fn` 才使用 `resume_extract.md`。
+8. **上传边界**：单文件非空且 ≤ 10MB，粘贴正文 1–200,000 字符；新增入口保持相同校验。
+9. **前端 UI 统一使用 Astryx（`@astryxdesign/core`）**：业务表单/控件优先走 `src/ui` 封装并保持旧 API 稳定；登录门（`AuthGate`）、个人中心（`ProfilePage`）、AI 助手（`ChatPage`）直接组合 Astryx 组件。AI 助手的输入栏 / 上下文仪表 / 思考态使用 vendored React Bits 组件（`src/components/react-bits/`），仅这些组件允许使用 Tailwind utilities；禁止在其他页面混用 Tailwind 或引入其他 UI 库。
+10. **主题与样式**：视觉 token 改 `src/themes/apple/appleTheme.ts` 并 `astryx theme build`；不要用 `:root` 覆盖 Astryx token；样式只有 `src/styles/app.css` 与 `workspace.css` 两份；改样式前先搜已有类，删除死 CSS。
+11. **下拉菜单保持浮层**：`Select` 使用 Astryx Selector / MultiSelector（Portal + fixed），不要改回 absolute。
+12. **Prompt 集中在 `backend/app/prompts/*.md`**：不新增内联长 prompt；改模板同步 `docs/PROMPTS.md`。
+13. **Moka / 北森走官方远程 MCP + OAuth + 幂等同步**：实现位于 `app/services/mcp_oauth.py`、`mcp_sync.py` 与 `app/plugins/{moka,beisen}/`；按 `source + external_id` 幂等。
+14. **登录必须真实可用**：使用 `fastapi-users` 15 + SQLAlchemy 适配器（`app/core/auth.py` 提供 UserManager、Cookie JWT 后端、`/api/users/me`）；除 `/api/health`、`/api/auth/*` 外所有 `/api/*` 路由必须要求登录；不得用假登录、明文密码或绕过鉴权。前端请求需 `credentials: "include"`。
+15. **注册必须凭邀请码**：`/api/auth/register` 只能通过有效邀请码创建普通账号，邀请码只存 SHA-256 哈希、原子扣减次数、支持过期与撤销；`/api/invites` 仅超级管理员可管理。禁止开放无邀请码的公开注册。
+16. **滥用防护不可移除**：`SecurityMiddleware` 对登录/注册/初始化/创建邀请码限流，并拒绝超限请求体（JSON 512KB、上传 60MB）；不要把限流或大小校验改成空实现。管理员由 `.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 仅首次创建，绝不提交 `.env`。
 
-## 4. 后端结构与改动地图
-
-| 路径 | 职责 |
-| --- | --- |
-| `app/main.py` | FastAPI app、CORS（允许本地 localhost 任意端口）、路由挂载 |
-| `app/api/routes.py` | 所有 `/api` 路由；请求/响应模型；插件/LLM Key/测试连接接口 |
-| `app/models.py` | ORM 模型：Candidate、ResumeDocument、ImportJob、JobRequirement、KnowledgeAsset、ConfigVersion、ConfigAudit、ScreeningRun、Evaluation、TalentPoolEntry、SyncOutbox、ConnectorState |
-| `app/services/config_store.py` | 默认配置、配置校验/规范化、草稿/发布/回滚、effective config |
-| `app/services/resumes.py` | 文件提取、Markdown、证据化结构化抽取、去重 |
-| `app/services/screening.py` | 硬筛 DSL、软筛/质量/标签评估、决策、运行、审核、outbox |
-| `app/services/llm.py` | OpenAI SDK 封装、重试、客户端缓存；按 provider 解析 Key |
-| `app/core/config.py` | Pydantic Settings、`PROVIDER_ENV_KEYS`、Key 解析优先级 |
-| `app/core/credentials.py` | Fernet 加密凭据读写（`LLM_CREDENTIALS_FILE` 可覆盖路径） |
-| `app/plugins/registry.py` | 扫描 `*/plugin.json`、动态 import、分发 action |
-| `app/plugins/feishu/` | 飞书插件：状态构建与 connect / create_table / sync |
-| `app/services/feishu.py` | 官方 lark-cli 封装、建表、outbox upsert、同步重试 |
-| `app/services/mcp_oauth.py` | Moka/北森远程 MCP OAuth（DCR + PKCE + 令牌刷新 + tools/list + tools/call） |
-| `app/services/mcp_sync.py` | Moka/北森职位与候选人同步映射、去重 |
-| `app/plugins/mcp_plugin.py` | MCP 插件通用状态与 connect / sync / check 动作 |
-| `app/plugins/moka|beisen/` | MCP 插件清单与包装 |
-| `app/prompts/*.md` | 全部 AI prompt 模板（集中管理） |
-
-### 后端约定
-
-- 路由保持薄；业务逻辑放 `services/` 或插件；使用 `Depends(get_db)`。
-- 输入边界用 Pydantic 校验；错误用 `HTTPException` 给出中文可读 `detail`。
-- 写操作注意事务与 `db.commit()`；测试使用独立 SQLite 与独立 `LLM_CREDENTIALS_FILE`。
-- 新增配置字段：更新 `DEFAULT_CONFIG`、`normalize_config`（如需要）、测试；确认前端若需展示才加入设置页。
-- 新数据库迁移：项目目前启动调用 `Base.metadata.create_all`；对已有 SQLite 增加列需提供迁移或复用现有字段/JSON，不要假设旧库会自动加列。
-- 反馈问题修复要查所有调用方；相同行为在共享函数修复。
-- 测试放在 `backend/tests/`，fixture 与 golden 数据使用虚构内容。
-
-## 5. 前端结构与改动地图
+## 4. 后端地图
 
 | 路径 | 职责 |
 | --- | --- |
-| `src/App.tsx` | 路由：`/`、`/candidates`、`/settings`、`/import`、`/runs`；`/jobs`→`/`，`/review`→`/candidates?view=review` |
-| `src/components/AppShell.tsx` | 顶栏、分段式主导航（带图标）、⌘K 搜索入口、离开确认 |
-| `src/ui/` | 自研组件：Button、Tag、TextField/TextArea、NumberField、Switch、Select（Portal）、SegmentedControl、Table、toast |
-| `src/components/JobEditorDrawer.tsx` | 岗位与业务方需求表单：基本信息、JD、结构化要求、业务方背景、知识资料 |
-| `src/components/CandidateDrawer.tsx` | 候选人画像、评分证据（折叠）、面试追问、审核操作 |
-| `src/pages/SettingsPage.tsx` | 筛选标准、人才池、模型厂商预设 + 加密 API Key + 测试连接、插件列表 |
-| `src/lib/api.ts` | 所有后端 API 类型与请求方法 |
+| `app/main.py` | FastAPI 工厂、CORS（本机任意端口）、启动建表与 seed |
+| `app/api/routes.py` | 全部 `/api` 路由、请求模型、输入边界校验 |
+| `app/models.py` | ORM：Candidate、ResumeDocument、ImportJob、JobRequirement、KnowledgeAsset、ConfigVersion、ConfigAudit、ScreeningRun、Evaluation、TalentPoolEntry、SyncOutbox、ConnectorState |
+| `app/services/resumes.py` | 文本提取、OCR 回退、Markdown、本地结构化、去重入库 |
+| `app/services/ocr.py` | tesseract CLI + pypdfium2 本地 OCR（最多 10 页） |
+| `app/core/auth.py` · `app/api/auth.py` | fastapi-users 配置、注册邀请码校验、首次初始化 |
+| `app/core/security.py` · `app/core/seed.py` | 限流与请求体大小防护、`.env` 管理员种子 |
+| `app/api/invites.py` · `app/services/invites.py` | 邀请码生成（哈希存储）、校验、原子消费、撤销 |
+| `app/api/profile.py` · `app/services/avatars.py` | 显示名称、头像上传/移除（256px PNG，`backend/data/avatars`）、筛选活动统计 |
+| `app/api/chat.py` | AI 助手：对话会话历史 CRUD、工作台上下文注入、chat 用量统计 |
+| `app/services/screening.py` | 硬筛 DSL、维度评分、质量 / 标签、决策、运行、审核、outbox |
+| `app/services/config_store.py` | 默认配置、校验 / 规范化、草稿 / 发布 / 回滚、effective config |
+| `app/services/llm.py` | OpenAI 兼容客户端、重试、缓存、provider Key 解析 |
+| `app/services/feishu.py` | lark-cli 封装、建表、outbox 同步 |
+| `app/services/mcp_oauth.py` · `mcp_sync.py` | MCP OAuth 与职位 / 候选人同步 |
+| `app/services/connectors.py` | 兼容旧 `/api/connectors`，从插件注册表派生 |
+| `app/plugins/registry.py` | 扫描清单、动态 import、分发动作、OAuth 回调 |
+| `app/prompts/*.md` | 全部 AI prompt 模板 |
+
+后端约定：
+
+- 路由保持薄，业务放 `services/` 或插件；使用 `Depends(get_db)`。
+- 输入边界用 Pydantic 约束；错误用 `HTTPException` 给出中文可读 `detail`；写操作注意事务与 `rollback`。
+- 新增配置字段：更新 `DEFAULT_CONFIG`、`normalize_config`（如需）、测试；确认前端需要展示才加入设置页。
+- 新数据库列：当前启动调用 `Base.metadata.create_all`，已有 SQLite 需要显式迁移或复用 JSON 字段。
+- 修复共享行为时查所有调用方，在共享函数修一次；测试放 `backend/tests/`，数据用虚构内容。
+
+## 5. 前端地图
+
+| 路径 | 职责 |
+| --- | --- |
+| `src/main.tsx` | 引入 Astryx reset / astryx CSS、用 `Theme` 包裹应用 |
+| `src/astryx-themes.ts` | `astryx theme` 生成，勿手改 |
+| `src/themes/apple/` | 本地苹果主题源码、descriptor、构建产物 |
+| `src/App.tsx` | 路由：`/`、`/candidates`、`/assistant`、`/profile`、`/settings`、`/import`、`/runs`；`/jobs`→`/`，`/review`→`/candidates?view=review` |
+| `src/ui/` | 业务组件封装与组件文档（见 `src/ui/README.md`） |
+| `src/components/` | AppShell、Drawer、CandidateDrawer、JobEditorDrawer、CommandPalette、AuthGate、react-bits（PromptBar / ContextMeter / ThoughtLine） |
+| `src/pages/` | Dashboard、Candidates、Settings、Import、Runs、Assistant（左侧会话历史 + 消息区 + PromptBar）、Profile（头像上传 / 统计 / 精选岗位 / 活动热力图 / 账号设置） |
+| `src/lib/api.ts` | 后端 API 类型与请求方法 |
 | `src/lib/providers.ts` | 云端厂商预设、CDN 图标与模型列表 |
-| `src/lib/format.ts` | 状态/分数/标签工具函数 |
-| `src/styles/app.css` | Apple HIG × Linear token 与 UI 组件 |
+| `src/lib/format.ts` | 状态 / 分数 / 标签工具 |
+| `src/styles/app.css` | token + 布局 + 自研组件（NumberField / Table / toast） |
 | `src/styles/workspace.css` | 顶栏、页面布局、卡片、抽屉、响应式 |
 
-### 前端约定
+前端约定：
 
-- Apple HIG × Linear：`#f5f5f7` 画布、白色 `#fff` 卡片、`#e5e5ea` 1px 边框、12px 圆角、系统蓝 `#0071e3`、SF Pro/苹方字体；不要恢复彩色环境壁纸或玻璃堆叠。
-- 间距使用 4pt 网格；卡片间 16px；页面标题 28px/650；按钮 28/34/38px（sm/md/lg），圆角 8px。
-- 逻辑交互以点击整行/整卡为主，避免堆叠大量按钮。
-- 表单校验失败用 toast + 字段提示；加载/空/错误/重试状态齐全；轮询在卸载时清理。
-- 不新增全局状态库；局部 state + 明确派生。保持函数 <50 行、文件可读。
-- 修改 UI 组件时检查所有调用方；所有 `className` 需在样式文件中定义（不要留下死 CSS）。
-- 依赖精简；不要引入 UI/CSS 框架、图标库或状态库。
+- `src/ui` 导出 API 保持稳定；页面只 import `src/ui`，不直接用 Astryx 子路径。
+- Astryx 主题覆盖集中在 `appleTheme.ts`；使用 `npx astryx component <Name>` 查 props，不靠记忆。
+- 视觉基线：`#f5f5f7` 画布、白色描边卡片、`#0071e3` 系统蓝、8px 控件圆角 / 12px 卡片圆角、13px 基准字号。
+- 表单字段必须有可访问名称；加载 / 空 / 错误 / 重试状态齐全；卸载清理轮询。
+- 不新增全局状态库；局部 state + 派生值；函数尽量 < 50 行。
+- `className` 必须在样式文件中有定义；修改封装时核对所有调用方布局类（`.ui-field` / `.ui-select` / `.ui-textarea` / `.ui-segmented`）。
 
-## 6. 插件与模型扩展配方
+## 6. 扩展配方
 
-### 新增 ATS/连接器插件
+### 新增 ATS / 连接器插件
 
-1. 新建 `backend/app/plugins/<id>/plugin.json`：`id`、`name`、`version`、`vendor`、`description`、官方 `icon` URL、`actions` 数组。
-2. 新建 `plugin.py`：实现 `build_state(db)`（返回 `enabled/installed/connected/configured/stats/primary_action/primary_label/primary_disabled/last_error` 等）与 `run_action(db, action, payload)`。
-3. 凭据需要存储时复用 `app/core/credentials.py` 或指定安全方案；不存明文。
-4. 前端 `SettingsPage` 自动展示 `/api/plugins` 返回的插件卡片，无需硬编码。
-5. 增加后端测试（状态、动作分发、错误分支）。
+1. 新建 `backend/app/plugins/<id>/plugin.json`：`id`、`name`、`version`、`vendor`、`description`、官方 `icon`、`actions`。
+2. 新建 `plugin.py`：`build_state(db)` 返回 `enabled/installed/connected/configured/status/connector_status/stats/primary_action/primary_label/primary_disabled/last_error`，并实现 `run_action`。
+3. 凭据复用 `app/core/credentials.py` 或官方 CLI / OAuth；不存明文。
+4. 设置页自动展示 `/api/plugins`，无需硬编码；补后端测试（状态、动作、错误分支）。
 
 ### 新增云端模型厂商
 
-1. `backend/app/core/config.py`：`PROVIDER_ENV_KEYS` 添加厂商 id 与环境变量名；`Settings` 添加对应字段。
-2. `frontend/src/lib/providers.ts`：添加名称、描述、Base URL、CDN 图标与模型列表。
-3. 更新 `.env.example`、`docs/MODEL_PROVIDERS.md`、`README.md`。
-4. 添加 Key 解析与加密状态测试。
+1. `backend/app/core/config.py`：`PROVIDER_ENV_KEYS` 添加厂商与环境变量；`Settings` 添加字段。
+2. `frontend/src/lib/providers.ts`：名称、描述、Base URL、CDN 图标、模型列表。
+3. 更新 `.env.example`、`docs/INTEGRATIONS.md`、`README.md` 与测试。
+
+### 新增 / 替换 UI 组件
+
+1. `npx astryx component <Name>` 查文档；在 `src/ui` 内封装并保持导出 API 兼容。
+2. 若组件带布局容器类，沿用现有类名或同步更新 `workspace.css`。
+3. 更新 `frontend/src/ui/README.md` 与 `docs/DESIGN_SYSTEM.md`；运行 typecheck + build + 浏览器核对。
 
 ## 7. 提交前检查清单
 
-- [ ] 后端 `pytest` 通过（新增逻辑有测试，尤其安全/数据写入/解析分支）
-- [ ] 前端 `npm run typecheck`、`npm run build` 通过
+- [ ] 后端 `pytest` 通过；新增逻辑有测试（安全 / 数据写入 / 解析 / 状态分支 / 输入边界）
+- [ ] 前端 `typecheck`、`build` 通过；界面改动已浏览器核对
 - [ ] 未提交 `.env`、数据库、凭据、候选人数据或无关缓存
-- [ ] 新增/修改 API 已同步 `frontend/src/lib/api.ts` 类型
-- [ ] 文档（README / docs / AGENTS / CLAUDE）与实际行为一致
-- [ ] CSS 无未使用类，组件无失效 import 或 `console.log`
-- [ ] 界面改动核对空/加载/错误状态与移动端布局
+- [ ] API 改动已同步 `frontend/src/lib/api.ts`
+- [ ] 文档与测试计数已更新，无失效链接
+- [ ] CSS 无未使用类，无 `console.log` / 失效 import
+- [ ] 主题改动后已重新 `astryx theme build` 且 `apple.css` 已提交
 
 ## 8. 文档索引
 
-- `README.md` — 产品总览、快速开始、架构
-- `docs/DEVELOPMENT.md` — 后端开发与验证记录
-- `docs/FRONTEND_REDESIGN.md` — 前端设计、路由、组件
-- `docs/FEISHU_PLUGIN.md` — 飞书插件协议与排障
-- `docs/MODEL_PROVIDERS.md` — 云端模型与加密 Key
-- `CLAUDE.md` — Claude Code 工作约定
+- [README.md](README.md) — 产品总览、快速开始、技术栈
+- [docs/README.md](docs/README.md) — 文档地图与阅读顺序
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 后端架构、数据模型、API、流程
+- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Astryx 接入、token、组件契约
+- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — 飞书、Moka / 北森、模型厂商
+- [docs/PROMPTS.md](docs/PROMPTS.md) — Prompt 模板
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 开发命令与验证记录
+- [frontend/src/ui/README.md](frontend/src/ui/README.md) — UI 组件文档

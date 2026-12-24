@@ -10,9 +10,12 @@ from app.services.llm import chat_json
 from app.services.schemas import JDParse, MatchResult, validate_llm_output
 
 
-def parse_jd(jd_text: str) -> dict[str, Any]:
+def parse_jd(jd_text: str, llm_config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Parse JD text into a validated structured dictionary."""
-    raw = chat_json(load_prompt("jd_parse"), jd_text)
+    if llm_config:
+        raw = chat_json(load_prompt("jd_parse"), jd_text, llm_config=llm_config)
+    else:
+        raw = chat_json(load_prompt("jd_parse"), jd_text)
     return validate_llm_output(JDParse, raw, "JD 解析")
 
 
