@@ -4,11 +4,13 @@ import { useNavigate } from "react-router-dom";
 import { useCommandPalette } from "../context/CommandPaletteContext";
 import { gsap, prefersReducedMotion, useGSAP } from "../lib/gsap";
 import {
+  IconChat,
   IconHome,
   IconImport,
   IconPlus,
   IconSearch,
   IconSettings,
+  IconUser,
   IconUsers,
 } from "./Icons";
 
@@ -61,6 +63,20 @@ export function CommandPalette() {
         hint: "在工作台打开新建岗位表单",
         icon: <IconPlus size={16} />,
         action: () => go("/?new=1"),
+      },
+      {
+        id: "assistant",
+        label: "AI 助手",
+        hint: "对话咨询 JD 拆解、筛选标准与面试问题",
+        icon: <IconChat size={16} />,
+        action: () => go("/assistant"),
+      },
+      {
+        id: "profile",
+        label: "个人中心",
+        hint: "账号、密码与邀请码管理",
+        icon: <IconUser size={16} />,
+        action: () => go("/profile"),
       },
       {
         id: "settings",

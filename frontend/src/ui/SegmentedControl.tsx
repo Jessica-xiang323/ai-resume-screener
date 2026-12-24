@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { SegmentedControl as AstryxSegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -20,35 +20,17 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   className = "",
 }: SegmentedControlProps<T>) {
-  const activeIndex = Math.max(
-    0,
-    options.findIndex((option) => option.value === value),
-  );
-  const style = {
-    "--segmented-index": activeIndex,
-    "--segmented-count": options.length,
-  } as CSSProperties;
-
   return (
-    <div
-      className={`ui-segmented${className ? ` ${className}` : ""}`}
-      role="tablist"
-      aria-label={ariaLabel}
-      style={style}
-    >
-      <span className="ui-segmented-thumb" aria-hidden="true" />
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="tab"
-          aria-selected={option.value === value}
-          className={`ui-segmented-item${option.value === value ? " is-active" : ""}`}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
+    <div className={`ui-segmented${className ? ` ${className}` : ""}`}>
+      <AstryxSegmentedControl
+        label={ariaLabel ?? "切换"}
+        value={value}
+        onChange={(next) => onChange(next as T)}
+      >
+        {options.map((option) => (
+          <SegmentedControlItem key={option.value} value={option.value} label={option.label} />
+        ))}
+      </AstryxSegmentedControl>
     </div>
   );
 }

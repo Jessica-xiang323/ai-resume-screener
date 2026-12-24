@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Button as AstryxButton } from "@astryxdesign/core/Button";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
@@ -11,6 +12,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
+const VARIANT_MAP = {
+  primary: "primary",
+  secondary: "secondary",
+  ghost: "ghost",
+  danger: "destructive",
+} as const;
+
 export function Button({
   variant = "secondary",
   size = "md",
@@ -21,22 +29,44 @@ export function Button({
   children,
   disabled,
   type = "button",
+  onClick,
+  id,
+  name,
+  form,
+  value,
+  style,
   ...rest
 }: ButtonProps) {
-  const classes = [
-    "ui-btn",
-    `ui-btn-${variant}`,
-    `ui-btn-${size}`,
-    block ? "ui-btn-block" : "",
-    className,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const text =
+    typeof children === "string" || typeof children === "number"
+      ? String(children)
+      : typeof rest["aria-label"] === "string"
+        ? rest["aria-label"]
+        : "";
+  const ariaProps = Object.fromEntries(
+    Object.entries(rest).filter(([key]) => key.startsWith("aria-") || key.startsWith("data-")),
+  );
 
   return (
-    <button type={type} className={classes} disabled={disabled || loading} {...rest}>
-      {loading ? <span className="ui-spinner" aria-hidden="true" /> : icon}
-      {children !== undefined && children !== null && <span>{children}</span>}
-    </button>
+    <AstryxButton
+      label={text}
+      variant={VARIANT_MAP[variant]}
+      size={size}
+      icon={icon}
+      isLoading={loading}
+      isDisabled={disabled}
+      type={type}
+      onClick={onClick}
+      id={id}
+      name={name}
+      form={form}
+      value={value}
+      style={style}
+      width={block ? "100%" : undefined}
+      className={className || undefined}
+      {...ariaProps}
+    >
+      {children}
+    </AstryxButton>
   );
 }

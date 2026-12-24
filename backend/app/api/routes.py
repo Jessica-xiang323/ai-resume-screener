@@ -35,13 +35,17 @@ from app.services.resumes import ingest_resume
 router = APIRouter()
 
 
+MAX_RESUME_BYTES = 10 * 1024 * 1024
+MAX_PASTE_CHARS = 200_000
+
+
 class PasteResumeIn(BaseModel):
-    name: str = "粘贴简历"
-    content: str
+    name: str = Field(default="粘贴简历", min_length=1, max_length=200)
+    content: str = Field(min_length=1, max_length=MAX_PASTE_CHARS)
 
 
 class JobIn(BaseModel):
-    title: str
+    title: str = Field(min_length=1, max_length=200)
     business_unit: str | None = None
     city: str | None = None
     status: str = "open"
@@ -72,8 +76,8 @@ class ParseJdIn(BaseModel):
 
 class KnowledgeIn(BaseModel):
     kind: str = "document"
-    title: str
-    content: str
+    title: str = Field(min_length=1, max_length=255)
+    content: str = Field(min_length=1)
 
 
 class ConfigDraftIn(BaseModel):
@@ -280,6 +284,7 @@ def _require_source_enabled(db: Session, key: str, label: str) -> None:
 def dashboard(db: Session = Depends(get_db)) -> dict[str, Any]:
     return {
         "candidates": db.query(Candidate).count(),
+        "jobs": db.query(JobRequirement).count(),
         "resumes": db.query(ResumeDocument).count(),
         "pending_review": db.query(Evaluation).filter(Evaluation.review_status == "pending").count(),
         "active_runs": db.query(ScreeningRun)
@@ -300,11 +305,18 @@ async def upload_resumes(
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     _require_source_enabled(db, "upload", "本地简历导入")
-    jobs: list[dict[str, Any]] = []
+    prepared: list[tuple[str, str | None, bytes]] = []
     for upload in files:
         filename = upload.filename or "resume.txt"
         data = await upload.read()
-        job = ImportJob(filename=filename, mime=upload.content_type, status="pending")
+        if not data:
+            raise HTTPException(status_code=400, detail=f"文件为空：{filename}")
+        if len(data) > MAX_RESUME_BYTES:
+            raise HTTPException(status_code=413, detail=f"文件过大（上限 10MB）：{filename}")
+        prepared.append((filename, upload.content_type, data))
+    jobs: list[dict[str, Any]] = []
+    for filename, content_type, data in prepared:
+        job = ImportJob(filename=filename, mime=content_type, status="pending")
         db.add(job)
         db.commit()
         db.refresh(job)
@@ -464,9 +476,13 @@ def update_job(
 
 
 @router.post("/jobs/parse-jd")
-def parse_job_jd(payload: ParseJdIn) -> dict[str, Any]:
+def parse_job_jd(payload: ParseJdIn, db: Session = Depends(get_db)) -> dict[str, Any]:
+    published = config_store.ensure_seed(db)
+    draft = config_store.get_draft(db)
+    effective = draft.data if draft else published.data
+    llm_config = effective.get("llm") if isinstance(effective.get("llm"), dict) else None
     try:
-        return parse_jd(payload.raw_jd)
+        return parse_jd(payload.raw_jd, llm_config=llm_config)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -819,6 +835,7 @@ def test_llm_connection(
         "model": llm_config.get("model"),
         "result": result,
     }
+
 
 
 @router.get("/plugins")

@@ -88,6 +88,7 @@ export function RunsPage() {
     return Number.isFinite(parsed) ? parsed : null;
   });
   const [activeCandidateId, setActiveCandidateId] = useState<number | null>(null);
+  const [runRefreshKey, setRunRefreshKey] = useState(0);
 
   const loadRuns = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -279,6 +280,7 @@ export function RunsPage() {
         <RunDetailDrawer
           runId={selectedRunId}
           jobTitle={jobTitle}
+          refreshKey={runRefreshKey}
           onClose={closeRun}
           onOpenCandidate={setActiveCandidateId}
         />
@@ -289,9 +291,7 @@ export function RunsPage() {
           key={activeCandidateId}
           candidateId={activeCandidateId}
           onClose={() => setActiveCandidateId(null)}
-          onReviewed={() => {
-            /* 审核队列在下次打开任务详情时刷新 */
-          }}
+          onReviewed={() => setRunRefreshKey((value) => value + 1)}
         />
       )}
     </div>
@@ -301,11 +301,18 @@ export function RunsPage() {
 interface RunDetailDrawerProps {
   runId: number;
   jobTitle: Map<number, string>;
+  refreshKey: number;
   onClose: () => void;
   onOpenCandidate: (candidateId: number) => void;
 }
 
-function RunDetailDrawer({ runId, jobTitle, onClose, onOpenCandidate }: RunDetailDrawerProps) {
+function RunDetailDrawer({
+  runId,
+  jobTitle,
+  refreshKey,
+  onClose,
+  onOpenCandidate,
+}: RunDetailDrawerProps) {
   const [run, setRun] = useState<ScreeningRun | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -327,7 +334,7 @@ function RunDetailDrawer({ runId, jobTitle, onClose, onOpenCandidate }: RunDetai
 
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, refreshKey]);
 
   const isActive = run?.status === "pending" || run?.status === "running";
 

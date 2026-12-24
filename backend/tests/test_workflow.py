@@ -6,7 +6,7 @@ import json
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
+import shutil
 
 from app.db import Base, SessionLocal, engine
 from app.models import (
@@ -20,6 +20,7 @@ from app.models import (
     TalentPoolEntry,
 )
 from app.services import config_store, feishu, resumes, screening
+from tests.conftest import authenticated_client
 
 
 def _evidence(value: Any, confidence: float = 0.9) -> dict[str, Any]:
@@ -63,6 +64,9 @@ def _structured_profile(degree: str = "本科", phone: str = "13800000000") -> d
 
 @pytest.fixture
 def db():
+    from app.core.security import reset_rate_limits
+
+    reset_rate_limits()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     session = SessionLocal()
@@ -150,7 +154,7 @@ def test_markdown_normalization_and_image_rejection() -> None:
     markdown = resumes.to_markdown("个人简历\n\n\n【教育经历】\n- 本科")
     assert "## 教育经历" in markdown
     assert "\n\n\n" not in markdown
-    with pytest.raises(ValueError, match="不支持图片"):
+    with pytest.raises(ValueError, match="无法读取图片"):
         resumes.extract_text("resume.png", b"png")
     with pytest.raises(ValueError, match="不支持的简历格式"):
         resumes.extract_text("resume.md", b"# md")
@@ -280,9 +284,7 @@ def test_run_review_and_feishu_sync(
     assert evaluation.ai_decision == "passed"
     assert evaluation.review_status == "pending"
 
-    from app.main import app
-
-    client = TestClient(app)
+    client = authenticated_client()
     review_items = client.get("/api/candidates?view=review").json()["items"]
     assert [item["name"] for item in review_items] == ["林小满"]
     assert client.get("/api/candidates?view=review").status_code == 200
@@ -385,9 +387,7 @@ def test_feishu_bitable_creation_mocked(db, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_api_config_and_connectors(db) -> None:
-    from app.main import app
-
-    client = TestClient(app)
+    client = authenticated_client()
     config_resp = client.get("/api/config")
     assert config_resp.status_code == 200
     payload = config_resp.json()
@@ -405,8 +405,9 @@ def test_api_config_and_connectors(db) -> None:
     assert connectors_resp.status_code == 200
     by_id = {item["id"]: item for item in connectors_resp.json()}
     assert by_id["feishu"]["available"] is True
-    assert by_id["moka"]["available"] is False
-    assert by_id["beisen"]["available"] is False
+    assert by_id["moka"]["available"] is True
+    assert by_id["beisen"]["available"] is True
+    assert by_id["moka"]["status"] == "not_connected"
 
     assert client.get("/api/dashboard").status_code == 200
     assert client.get("/api/jobs").status_code == 200
@@ -627,9 +628,7 @@ def test_llm_key_is_encrypted_and_hidden(db, tmp_path, monkeypatch: pytest.Monke
     credential_file = tmp_path / "llm_credentials.json"
     monkeypatch.setenv("LLM_CREDENTIALS_FILE", str(credential_file))
     from app.api import routes
-    from app.main import app
-
-    client = TestClient(app)
+    client = authenticated_client()
     saved = client.put("/api/llm/key", json={"provider": "deepseek", "api_key": "sk-test-secret"})
     assert saved.status_code == 200
     config_resp = client.get("/api/config")
@@ -751,9 +750,7 @@ def test_spawn_flow_collects_url_when_cli_exits_fast(monkeypatch: pytest.MonkeyP
 
 
 def test_upload_api_runs_background_job(db, monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.main import app
-
-    client = TestClient(app)
+    client = authenticated_client()
     response = client.post(
         "/api/resumes/upload",
         files=[("files", ("resume.txt", "林小满\n电话：13800000000\n本科".encode("utf-8"), "text/plain"))],
@@ -766,3 +763,359 @@ def test_upload_api_runs_background_job(db, monkeypatch: pytest.MonkeyPatch) -> 
     assert listed[0]["status"] == "completed"
     assert listed[0]["candidate_id"] is not None
     assert listed[0]["document_id"] is not None
+
+
+def test_upload_and_paste_validation_reject_empty_input(db) -> None:
+    client = authenticated_client()
+    before = len(client.get("/api/imports").json())
+    empty_upload = client.post(
+        "/api/resumes/upload",
+        files=[("files", ("empty.txt", b"", "text/plain"))],
+    )
+    assert empty_upload.status_code == 400
+    assert len(client.get("/api/imports").json()) == before
+
+    empty_paste = client.post("/api/resumes/paste", json={"name": "空简历", "content": ""})
+    assert empty_paste.status_code == 422
+
+
+@pytest.mark.skipif(shutil.which("tesseract") is None, reason="tesseract not installed")
+def test_ocr_image_and_scanned_pdf_extract_text() -> None:
+    import io
+
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (900, 220), "white")
+    draw = ImageDraw.Draw(image)
+    draw.text((30, 60), "ZHANG SAN", fill="black", font_size=64)
+    draw.text((30, 140), "Python Developer 13800138000", fill="black", font_size=40)
+    image_buffer = io.BytesIO()
+    image.save(image_buffer, format="PNG")
+    image_text = resumes.extract_text("resume.png", image_buffer.getvalue())
+    assert "ZHANG SAN" in image_text
+
+    pdf_buffer = io.BytesIO()
+    image.save(pdf_buffer, format="PDF")
+    pdf_text = resumes.extract_text("resume.pdf", pdf_buffer.getvalue())
+    assert "ZHANG SAN" in pdf_text
+
+
+def test_auth_setup_login_profile_and_logout(db) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.core.auth import COOKIE_NAME
+    from app.main import app
+    from app.models import User
+
+    client = TestClient(app)
+    state = client.get("/api/auth/state").json()
+    assert state == {"setup_required": True, "authenticated": False, "user": None}
+    assert client.get("/api/jobs").status_code == 401
+
+    bad_setup = client.post("/api/auth/setup", json={"email": "not-an-email", "password": "short"})
+    assert bad_setup.status_code == 422
+
+    setup = client.post(
+        "/api/auth/setup",
+        json={"email": "hr_admin@example.com", "password": "S3cure-passphrase"},
+    )
+    assert setup.status_code == 200
+    assert setup.json()["user"]["email"] == "hr_admin@example.com"
+    assert setup.json()["user"]["is_superuser"] is True
+
+    duplicate = client.post(
+        "/api/auth/setup",
+        json={"email": "second@example.com", "password": "Another-pass-123"},
+    )
+    assert duplicate.status_code == 409
+
+    bad_login = client.post(
+        "/api/auth/login", data={"username": "hr_admin@example.com", "password": "wrong-pass"}
+    )
+    assert bad_login.status_code == 400
+
+    login = client.post(
+        "/api/auth/login",
+        data={"username": "hr_admin@example.com", "password": "S3cure-passphrase"},
+    )
+    assert login.status_code in (200, 204)
+    assert COOKIE_NAME in client.cookies
+    assert client.get("/api/jobs").status_code == 200
+
+    user = db.query(User).filter_by(email="hr_admin@example.com").one()
+    assert user.hashed_password.startswith("$argon2")
+    assert "S3cure-passphrase" not in user.hashed_password
+
+    me = client.get("/api/users/me")
+    assert me.status_code == 200
+    assert me.json()["email"] == "hr_admin@example.com"
+    assert me.json()["created_at"]
+
+    updated = client.patch("/api/users/me", json={"password": "N3w-passphrase"})
+    assert updated.status_code == 200
+
+    old_login = TestClient(app).post(
+        "/api/auth/login",
+        data={"username": "hr_admin@example.com", "password": "S3cure-passphrase"},
+    )
+    assert old_login.status_code == 400
+    new_login = TestClient(app).post(
+        "/api/auth/login",
+        data={"username": "hr_admin@example.com", "password": "N3w-passphrase"},
+    )
+    assert new_login.status_code in (200, 204)
+
+    assert client.post("/api/auth/logout").status_code == 204
+    assert client.get("/api/jobs").status_code == 401
+
+
+def test_invite_registration_flow_and_admin_only_management(db) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.models import User
+
+    admin = authenticated_client()
+    created = admin.post(
+        "/api/invites",
+        json={"label": "新同事", "max_uses": 1, "expires_in_days": 7},
+    )
+    assert created.status_code == 200
+    invite = created.json()
+    assert invite["code"].startswith("HR-")
+    assert invite["status"] == "active"
+
+    listed = admin.get("/api/invites")
+    assert listed.status_code == 200
+    assert "code" not in listed.json()[0]
+    assert listed.json()[0]["code_hint"].startswith("••••-")
+
+    invite_id = invite["id"]
+
+    anonymous = TestClient(app)
+    bad = anonymous.post(
+        "/api/auth/register",
+        json={"email": "new@example.com", "password": "Strong-pass-123", "invite_code": "HR-WRONG-CODE"},
+    )
+    assert bad.status_code == 400
+
+    registered = anonymous.post(
+        "/api/auth/register",
+        json={
+            "email": "new@example.com",
+            "password": "Strong-pass-123",
+            "invite_code": invite["code"],
+        },
+    )
+    assert registered.status_code == 200
+    assert registered.json()["user"]["is_superuser"] is False
+
+    login = anonymous.post(
+        "/api/auth/login",
+        data={"username": "new@example.com", "password": "Strong-pass-123"},
+    )
+    assert login.status_code in (200, 204)
+    me = anonymous.get("/api/users/me")
+    assert me.status_code == 200
+    assert me.json()["email"] == "new@example.com"
+    assert anonymous.post(
+        "/api/invites", json={"label": "越权", "max_uses": 1, "expires_in_days": 1}
+    ).status_code == 403
+
+    reuse = TestClient(app).post(
+        "/api/auth/register",
+        json={
+            "email": "second@example.com",
+            "password": "Strong-pass-123",
+            "invite_code": invite["code"],
+        },
+    )
+    assert reuse.status_code == 400
+
+    revoked_invite = admin.post(
+        "/api/invites", json={"label": "可撤销", "max_uses": 5, "expires_in_days": 7}
+    ).json()
+    assert admin.post(f"/api/invites/{revoked_invite['id']}/revoke").json()["status"] == "revoked"
+    revoked_attempt = TestClient(app).post(
+        "/api/auth/register",
+        json={
+            "email": "third@example.com",
+            "password": "Strong-pass-123",
+            "invite_code": revoked_invite["code"],
+        },
+    )
+    assert revoked_attempt.status_code == 400
+
+    assert db.query(User).filter_by(email="admin@example.com").one().is_superuser is True
+    assert invite_id > 0
+
+
+def test_register_rate_limit_and_body_size_guard(db) -> None:
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    client = TestClient(app)
+    for _ in range(5):
+        response = client.post(
+            "/api/auth/register",
+            json={"email": "bot@example.com", "password": "Strong-pass-123", "invite_code": "HR-NOPE-NOPE-NOPE"},
+        )
+        assert response.status_code == 400
+    blocked = client.post(
+        "/api/auth/register",
+        json={"email": "bot@example.com", "password": "Strong-pass-123", "invite_code": "HR-NOPE-NOPE-NOPE"},
+    )
+    assert blocked.status_code == 429
+
+    oversized = TestClient(app).post(
+        "/api/resumes/paste",
+        content=b'{"name":"x","content":"' + b"a" * (600 * 1024) + b'"}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert oversized.status_code == 413
+
+
+def test_chat_endpoint_uses_hr_assistant_prompt(db, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api import chat
+
+    captured: dict[str, Any] = {}
+
+    def fake_chat_text(
+        messages: list[dict[str, str]],
+        llm_config: dict[str, Any] | None = None,
+        temperature: float = 0.4,
+    ) -> tuple[str, dict[str, int]]:
+        captured["messages"] = messages
+        captured["llm_config"] = llm_config
+        captured["temperature"] = temperature
+        return "建议先明确岗位核心职责。", {
+            "prompt_tokens": 120,
+            "completion_tokens": 18,
+            "total_tokens": 138,
+        }
+
+    monkeypatch.setattr(chat, "chat_text_with_usage", fake_chat_text)
+    client = authenticated_client()
+    ok = client.post(
+        "/api/chat",
+        json={
+            "messages": [{"role": "user", "content": "如何拆解 JD？"}],
+            "model": "gpt-5-mini",
+            "effort": "高",
+        },
+    )
+    assert ok.status_code == 200
+    body = ok.json()
+    assert body["reply"] == "建议先明确岗位核心职责。"
+    assert body["model"] == "gpt-5-mini"
+    assert captured["llm_config"]["model"] == "gpt-5-mini"
+    assert captured["temperature"] == 0.8
+    assert body["usage"]["context_limit"] == 128000
+    assert body["usage"]["total_tokens"] == 138
+    assert {item["key"] for item in body["usage"]["items"]} == {
+        "instructions",
+        "workspace",
+        "conversation",
+        "reply",
+    }
+    assert captured["messages"][0]["role"] == "system"
+    assert captured["messages"][0]["content"]
+    assert captured["messages"][-1]["content"] == "如何拆解 JD？"
+
+    bad = client.post(
+        "/api/chat",
+        json={"messages": [{"role": "assistant", "content": "上一条不是用户"}]},
+    )
+    assert bad.status_code == 400
+    empty = client.post("/api/chat", json={"messages": []})
+    assert empty.status_code == 422
+
+    conversation_id = body["conversation_id"]
+    conversations = client.get("/api/chat/conversations").json()
+    assert conversations[0]["id"] == conversation_id
+    assert conversations[0]["title"].startswith("如何拆解 JD")
+    detail = client.get(f"/api/chat/conversations/{conversation_id}").json()
+    assert [m["role"] for m in detail["messages"]] == ["user", "assistant"]
+    assert detail["messages"][1]["thought_seconds"] is not None
+    assert detail["messages"][1]["usage"]["items"]
+    assert detail["messages"][0]["content"] == "如何拆解 JD？"
+
+    command_reply = client.post(
+        "/api/chat",
+        json={"messages": [{"role": "user", "content": "/jd 本科及以上，3 年经验"}]},
+    )
+    assert command_reply.status_code == 200
+    assert captured["messages"][-1]["content"].startswith("请把下面的 JD 拆解为")
+    command_detail = client.get(
+        f"/api/chat/conversations/{command_reply.json()['conversation_id']}"
+    ).json()
+    assert command_detail["messages"][0]["content"] == "/jd 本科及以上，3 年经验"
+    second = client.post(
+        "/api/chat",
+        json={
+            "conversation_id": conversation_id,
+            "messages": [{"role": "user", "content": "再补充一点"}],
+        },
+    )
+    assert second.status_code == 200
+    assert len(captured["messages"]) == 4  # system + first user + first reply + new user
+    renamed = client.patch(
+        f"/api/chat/conversations/{conversation_id}", json={"title": "JD 拆解讨论"}
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["title"] == "JD 拆解讨论"
+    assert client.delete(f"/api/chat/conversations/{conversation_id}").status_code == 200
+    assert client.get(f"/api/chat/conversations/{conversation_id}").status_code == 404
+
+
+def test_profile_display_name_avatar_and_activity(db, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import io
+
+    from PIL import Image
+
+    from app.models import Evaluation, ScreeningRun, utcnow
+
+    monkeypatch.setenv("AVATAR_DIR", str(tmp_path / "avatars"))
+    client = authenticated_client()
+    names = client.get("/api/auth/state").json()["user"]
+    assert names["display_name"] is None
+    assert names["avatar_version"] == 0
+
+    updated = client.patch("/api/users/me/profile", json={"display_name": "招聘官小林"})
+    assert updated.status_code == 200
+    assert updated.json()["display_name"] == "招聘官小林"
+
+    image = Image.new("RGB", (600, 400), "#d9e8ff")
+    buf = io.BytesIO()
+    image.save(buf, format="PNG")
+    uploaded = client.post(
+        "/api/users/me/avatar",
+        files={"file": ("avatar.png", buf.getvalue(), "image/png")},
+    )
+    assert uploaded.status_code == 200
+    assert uploaded.json()["avatar_version"] == 1
+    avatar = client.get("/api/users/me/avatar")
+    assert avatar.status_code == 200
+    assert avatar.headers["content-type"].startswith("image/png")
+    assert len(avatar.content) > 100
+
+    bad = client.post(
+        "/api/users/me/avatar",
+        files={"file": ("avatar.txt", b"not an image", "text/plain")},
+    )
+    assert bad.status_code == 400
+    oversized = client.post(
+        "/api/users/me/avatar",
+        files={"file": ("avatar.png", b"x" * (2 * 1024 * 1024 + 1), "image/png")},
+    )
+    assert oversized.status_code == 413
+
+    removed = client.delete("/api/users/me/avatar")
+    assert removed.status_code == 200
+    assert removed.json()["avatar_version"] == 2
+    assert client.get("/api/users/me/avatar").status_code == 404
+
+    activity = client.get("/api/profile/activity?days=30").json()
+    assert len(activity["days"]) == 30
+    assert activity["total"] == 0

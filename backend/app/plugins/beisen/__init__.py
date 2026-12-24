@@ -1,1 +1,1 @@
-"""Beisen ATS plugin placeholder."""
+"""Beisen ATS plugin (official remote MCP + OAuth)."""

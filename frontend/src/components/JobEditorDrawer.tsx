@@ -120,7 +120,8 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
       setMustHave(listText(result.must_have));
       setCoreRequirements(listText(result.core_requirements));
       setBonus(listText(result.bonus));
-      toast.success("JD 已解析，可继续调整各项要求");
+      setResponsibilities(listText(result.responsibilities));
+      toast.success("已自动回填岗位要求与职责，可直接保存或微调");
     } catch (cause) {
       toast.error(getErrorMessage(cause));
     } finally {
@@ -260,7 +261,6 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
                 <div className="form-control">
                   <TextField
                     type="number"
-                    min={1}
                     value={headcount}
                     onChange={setHeadcount}
                     placeholder="可选，例如 2"
@@ -291,24 +291,22 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
         open={extraOpen}
         onToggle={(event) => setExtraOpen(event.currentTarget.open)}
       >
-        <summary>
-          {job ? "JD 与业务方需求" : "补充 JD 与业务方需求（可选，保存后也可继续完善）"}
-        </summary>
+        <summary>JD 与业务方需求</summary>
         <div className="form-collapsible-body">
       <div className="form-section">
         <div className="form-section-head form-section-head-row">
           <div>
             <h3>JD 与岗位要求</h3>
-            <p>粘贴 JD 后可由 AI 自动提取必备、核心与加分项；每行填写一条要求。</p>
+            <p>粘贴 JD 原文后点击右侧按钮，由 AI 一次回填岗位名称、要求与职责；下方内容仍可手动微调。</p>
           </div>
           <Button
-            variant="secondary"
+            variant="primary"
             size="sm"
             icon={<IconSpark size={14} />}
             loading={parsing}
             onClick={() => void handleParseJd()}
           >
-            AI 解析 JD
+            AI 一键解析
           </Button>
         </div>
         <div className="form-grid vertical">
@@ -320,7 +318,7 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
           </div>
           <div className="form-field vertical">
             <div className="form-label-row">
-              <span className="form-label">必备要求 must_have</span>
+              <span className="form-label">必备要求</span>
               <span className="form-hint">不满足通常不考虑，每行一条</span>
             </div>
             <TextArea
@@ -332,8 +330,8 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
           </div>
           <div className="form-field vertical">
             <div className="form-label-row">
-              <span className="form-label">核心职责 responsibilities</span>
-              <span className="form-hint">岗位日常承担的主要工作，每行一条</span>
+              <span className="form-label">核心职责</span>
+              <span className="form-hint">日常工作内容，每行一条</span>
             </div>
             <TextArea
               value={responsibilities}
@@ -344,7 +342,7 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
           </div>
           <div className="form-field vertical">
             <div className="form-label-row">
-              <span className="form-label">核心要求 core_requirements</span>
+              <span className="form-label">核心要求</span>
               <span className="form-hint">重要但可协商的能力要求，每行一条</span>
             </div>
             <TextArea
@@ -356,7 +354,7 @@ export function JobEditorDrawer({ job, onClose, onSaved }: JobEditorDrawerProps)
           </div>
           <div className="form-field vertical">
             <div className="form-label-row">
-              <span className="form-label">加分项 bonus</span>
+              <span className="form-label">加分项</span>
               <span className="form-hint">有则更好，每行一条</span>
             </div>
             <TextArea

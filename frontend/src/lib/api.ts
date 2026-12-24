@@ -20,22 +20,140 @@ async function parseError(response: Response): Promise<string> {
   }
 }
 
+function notifyUnauthorized(path: string, response: Response): void {
+  if (response.status === 401 && !path.startsWith("/auth/")) {
+    window.dispatchEvent(new Event("auth:unauthorized"));
+  }
+}
+
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE}/api${path}`, {
     ...options,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       ...(options.headers ?? {}),
     },
   });
   if (!response.ok) {
+    notifyUnauthorized(path, response);
     throw new ApiError(await parseError(response), response.status);
   }
-  return (await response.json()) as T;
+  const text = await response.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  display_name?: string | null;
+  avatar_version?: number;
+  has_avatar?: boolean;
+  is_active: boolean;
+  is_superuser: boolean;
+  is_verified: boolean;
+  created_at?: string | null;
+  last_login_at?: string | null;
+}
+
+export interface AuthState {
+  setup_required: boolean;
+  authenticated: boolean;
+  user: AuthUser | null;
+}
+
+export const getAuthState = () => apiRequest<AuthState>("/auth/state");
+
+export const setupAccount = (email: string, password: string) =>
+  apiRequest<{ user: AuthUser }>("/auth/setup", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+  });
+
+export const loginAccount = (email: string, password: string) =>
+  apiRequest<void>("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ username: email, password }).toString(),
+  });
+
+export const logoutAccount = () => apiRequest<void>("/auth/logout", { method: "POST" });
+
+export const updateProfile = (payload: { email?: string; password?: string }) =>
+  apiRequest<AuthUser>("/users/me", {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+export const updateDisplayName = (displayName: string) =>
+  apiRequest<AuthUser>("/users/me/profile", {
+    method: "PATCH",
+    body: JSON.stringify({ display_name: displayName }),
+  });
+
+export async function uploadAvatar(file: File): Promise<AuthUser> {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch(`${API_BASE}/api/users/me/avatar`, {
+    method: "POST",
+    credentials: "include",
+    body: form,
+  });
+  if (!response.ok) {
+    notifyUnauthorized("/users/me/avatar", response);
+    throw new ApiError(await parseError(response), response.status);
+  }
+  return (await response.json()) as AuthUser;
+}
+
+export const removeAvatar = () =>
+  apiRequest<AuthUser>("/users/me/avatar", { method: "DELETE" });
+
+export interface ProfileActivityDay {
+  date: string;
+  count: number;
+}
+
+export const getProfileActivity = () =>
+  apiRequest<{ days: ProfileActivityDay[]; total: number }>("/profile/activity");
+
+export const registerAccount = (email: string, password: string, inviteCode: string) =>
+  apiRequest<{ user: AuthUser }>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ email, password, invite_code: inviteCode }),
+  });
+
+export interface InviteCodeInfo {
+  id: number;
+  label: string;
+  code_hint: string;
+  max_uses: number;
+  used_count: number;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string | null;
+  status: "active" | "used" | "expired" | "revoked" | string;
+  code?: string;
+}
+
+export const getInvites = () => apiRequest<InviteCodeInfo[]>("/invites");
+
+export const createInvite = (payload: {
+  label: string;
+  max_uses: number;
+  expires_in_days: number;
+}) =>
+  apiRequest<InviteCodeInfo>("/invites", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+export const revokeInvite = (id: number) =>
+  apiRequest<InviteCodeInfo>(`/invites/${id}/revoke`, { method: "POST" });
 
 export interface DashboardData {
   candidates: number;
+  jobs: number;
   resumes: number;
   pending_review: number;
   active_runs: number;
@@ -295,6 +413,90 @@ export interface PluginActionResult {
 
 export const getDashboard = () => apiRequest<DashboardData>("/dashboard");
 
+export interface ChatHistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatConversationInfo {
+  id: number;
+  title: string;
+  created_at: string | null;
+  updated_at: string | null;
+  message_count: number;
+  preview: string;
+}
+
+export interface ChatStoredMessage extends ChatHistoryMessage {
+  id: number;
+  thought_seconds?: number | null;
+  usage?: ChatUsage | null;
+  created_at?: string | null;
+}
+
+export interface ChatConversationDetail extends ChatConversationInfo {
+  messages: ChatStoredMessage[];
+}
+
+export interface ChatUsageItem {
+  key: string;
+  label: string;
+  tokens: number;
+}
+
+export interface ChatUsage {
+  context_limit: number;
+  total_tokens: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  items: ChatUsageItem[];
+}
+
+export interface ChatReply {
+  reply: string;
+  model?: string;
+  usage: ChatUsage;
+  conversation_id: number;
+  conversation_title: string;
+  message_id: number;
+  thought_seconds?: number;
+}
+
+export const sendChat = (
+  messages: ChatHistoryMessage[],
+  options: {
+    conversationId?: number | null;
+    model?: string;
+    effort?: string;
+    signal?: AbortSignal;
+  } = {},
+) =>
+  apiRequest<ChatReply>("/chat", {
+    method: "POST",
+    body: JSON.stringify({
+      messages,
+      conversation_id: options.conversationId ?? undefined,
+      model: options.model,
+      effort: options.effort,
+    }),
+    signal: options.signal,
+  });
+
+export const getChatConversations = () =>
+  apiRequest<ChatConversationInfo[]>("/chat/conversations");
+
+export const getChatConversation = (id: number) =>
+  apiRequest<ChatConversationDetail>(`/chat/conversations/${id}`);
+
+export const renameChatConversation = (id: number, title: string) =>
+  apiRequest<ChatConversationInfo>(`/chat/conversations/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title }),
+  });
+
+export const deleteChatConversation = (id: number) =>
+  apiRequest<{ ok: boolean }>(`/chat/conversations/${id}`, { method: "DELETE" });
+
 export const getConfig = () => apiRequest<ConfigResponse>("/config");
 
 export const saveConfigDraft = (data: ConfigData, note: string) =>
@@ -319,9 +521,11 @@ export async function uploadResumes(files: File[]): Promise<{ jobs: ImportJob[] 
   files.forEach((file) => form.append("files", file));
   const response = await fetch(`${API_BASE}/api/resumes/upload`, {
     method: "POST",
+    credentials: "include",
     body: form,
   });
   if (!response.ok) {
+    notifyUnauthorized("/resumes/upload", response);
     throw new ApiError(await parseError(response), response.status);
   }
   return (await response.json()) as { jobs: ImportJob[] };
@@ -352,8 +556,16 @@ export const updateJob = (id: number, payload: Partial<JobRequirement>) =>
     body: JSON.stringify(payload),
   });
 
+export interface JdParseResult {
+  position: string | null;
+  must_have: string[];
+  core_requirements: string[];
+  bonus: string[];
+  responsibilities: string[];
+}
+
 export const parseJd = (rawJd: string) =>
-  apiRequest<Record<string, unknown>>("/jobs/parse-jd", {
+  apiRequest<JdParseResult>("/jobs/parse-jd", {
     method: "POST",
     body: JSON.stringify({ raw_jd: rawJd }),
   });

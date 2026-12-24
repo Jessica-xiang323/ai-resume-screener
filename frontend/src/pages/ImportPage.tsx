@@ -157,7 +157,7 @@ export function ImportPage() {
             </span>
           );
         }
-        return <span className="muted-text">正在调用抽取模型…</span>;
+        return <span className="muted-text">正在解析简历…</span>;
       },
     },
     {
@@ -242,7 +242,7 @@ export function ImportPage() {
           <div className="eyebrow">简历导入</div>
           <h1 className="page-title">导入简历</h1>
           <p className="page-desc">
-            上传 PDF / DOCX / TXT 或粘贴文本，解析后可查看 Markdown 与结构化信息。
+            上传 PDF / DOCX / TXT / 图片或粘贴文本，解析后可查看 Markdown 与结构化信息。
           </p>
         </div>
       </div>
@@ -281,13 +281,13 @@ export function ImportPage() {
               <IconImport size={24} />
             </span>
             <h2>拖拽简历到这里</h2>
-            <p>支持 .pdf / .docx / .txt，可一次选择多个文件；扫描版 PDF 暂不支持 OCR。</p>
+            <p>支持 .pdf / .docx / .txt / .png / .jpg / .webp / .bmp，可一次选择多个文件；扫描版 PDF 与图片简历自动走本地 OCR。</p>
             <input
               ref={fileInputRef}
               type="file"
               multiple
               name="resumes"
-              accept=".pdf,.docx,.txt"
+              accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp,.bmp"
               className="visually-hidden"
               aria-label="选择简历文件"
               onChange={handleFileInput}

@@ -15,11 +15,12 @@ from sqlalchemy.orm import Session
 from app.models import Candidate, ResumeDocument
 from app.prompts import load_prompt
 from app.services.llm import chat_json
+from app.services.ocr import OcrUnavailable, ocr_image_bytes, ocr_pdf_bytes
 from app.services.schemas import EnrichedResume, validate_llm_output
 
-PARSER_VERSION = "v3-local"
-SUPPORTED_SUFFIXES = {".txt", ".pdf", ".docx"}
+PARSER_VERSION = "v4-ocr"
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+SUPPORTED_SUFFIXES = {".txt", ".pdf", ".docx", *IMAGE_SUFFIXES}
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -33,17 +34,28 @@ def normalize_phone(value: str | None) -> str:
 
 
 def extract_text(filename: str, data: bytes) -> str:
-    """Extract raw text from txt / text PDF / docx, rejecting images and scans."""
+    """Extract raw text from txt / PDF / docx / image resumes (local OCR fallback)."""
     suffix = Path(filename).suffix.lower()
     if suffix in IMAGE_SUFFIXES:
-        raise ValueError("暂不支持图片格式简历（OCR 将在后续版本支持）")
+        try:
+            text = ocr_image_bytes(data)
+        except OcrUnavailable as exc:
+            raise ValueError(str(exc)) from exc
+        if not text:
+            raise ValueError("图片简历未识别到文字，请确认图片清晰且包含简历正文")
+        return text
     if suffix == ".txt":
         return data.decode("utf-8", errors="replace")
     if suffix == ".pdf":
         reader = PdfReader(io.BytesIO(data))
         text = "\n".join(page.extract_text() or "" for page in reader.pages).strip()
         if not text:
-            raise ValueError("PDF 未提取到文字，可能是扫描版/图片版（暂不支持 OCR）")
+            try:
+                text = ocr_pdf_bytes(data)
+            except OcrUnavailable as exc:
+                raise ValueError(str(exc)) from exc
+            if not text:
+                raise ValueError("扫描版 PDF 未识别到文字，请确认页面清晰且包含简历正文")
         return text
     if suffix == ".docx":
         document = DocxDocument(io.BytesIO(data))
@@ -52,7 +64,7 @@ def extract_text(filename: str, data: bytes) -> str:
             for row in table.rows:
                 parts.append(" | ".join(cell.text.strip() for cell in row.cells))
         return "\n".join(parts).strip()
-    raise ValueError(f"不支持的简历格式: {filename}（支持 .txt / .pdf / .docx）")
+    raise ValueError(f"不支持的简历格式: {filename}（支持 .txt / .pdf / .docx / .png / .jpg / .jpeg / .webp / .bmp）")
 
 
 def to_markdown(raw_text: str) -> str:

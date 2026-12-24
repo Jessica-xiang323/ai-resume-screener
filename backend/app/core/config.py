@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     public_base_url: str = "http://localhost:8000"
     database_url: str = f"sqlite:///{BACKEND_ROOT / 'data' / 'app.db'}"
+    auth_secret: str | None = None
+    auth_token_expire_minutes: int = 60 * 24 * 7
+    auth_cookie_secure: bool = False
+    admin_email: str | None = None
+    admin_password: str | None = None
     cors_origins: list[str] = ["http://localhost:3000"]
 
     # OpenAI-compatible LLM endpoint configuration (Phase 0 keeps the existing

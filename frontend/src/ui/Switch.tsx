@@ -1,3 +1,5 @@
+import { Switch as AstryxSwitch } from "@astryxdesign/core/Switch";
+
 interface SwitchProps {
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -7,16 +9,12 @@ interface SwitchProps {
 
 export function Switch({ checked, onChange, disabled = false, label }: SwitchProps) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      className={`ui-switch${checked ? " is-on" : ""}`}
-      onClick={() => onChange(!checked)}
-    >
-      <span className="ui-switch-knob" />
-    </button>
+    <AstryxSwitch
+      label={label ?? "切换"}
+      isLabelHidden={!label}
+      value={checked}
+      onChange={(next) => onChange(next)}
+      isDisabled={disabled}
+    />
   );
 }

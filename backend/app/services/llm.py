@@ -104,3 +104,59 @@ def chat_json(
     raise RuntimeError(
         f"chat_json 调用失败（已重试 {settings.llm_max_retries} 次）: {last_error}"
     )
+
+
+def estimate_tokens(text: str) -> int:
+    """Heuristic token estimate: one per CJK character, ~4 Latin chars per token."""
+    cjk = sum(1 for ch in text if ord(ch) >= 0x2E80)
+    other = max(0, len(text) - cjk)
+    return max(1, cjk + (other + 3) // 4)
+
+
+def chat_text_with_usage(
+    messages: list[dict[str, str]],
+    llm_config: dict[str, Any] | None = None,
+    temperature: float = 0.4,
+) -> tuple[str, dict[str, int]]:
+    """Call the configured chat model; return assistant text and token usage."""
+    config = llm_config or {}
+    base_url = str(config.get("base_url") or "").strip() or None
+    model = str(config.get("model") or settings.llm_model)
+    provider = str(config.get("provider") or "").strip() or None
+    if provider:
+        client = get_client(base_url, provider)
+    else:
+        client = get_client(base_url) if base_url else get_client()
+    last_error: Exception | None = None
+    for attempt in range(settings.llm_max_retries + 1):
+        try:
+            resp = client.chat.completions.create(
+                model=model,
+                messages=messages,
+                temperature=temperature,
+            )
+            usage: dict[str, int] = {}
+            raw_usage = getattr(resp, "usage", None)
+            if raw_usage is not None:
+                for key in ("prompt_tokens", "completion_tokens", "total_tokens"):
+                    value = getattr(raw_usage, key, None)
+                    if isinstance(value, int):
+                        usage[key] = value
+            return _extract_text(resp).strip(), usage
+        except Exception as exc:
+            last_error = exc
+            if attempt < settings.llm_max_retries:
+                time.sleep(settings.llm_retry_interval)
+    raise RuntimeError(
+        f"模型调用失败（已重试 {settings.llm_max_retries} 次）: {last_error}"
+    )
+
+
+def chat_text(
+    messages: list[dict[str, str]],
+    llm_config: dict[str, Any] | None = None,
+    temperature: float = 0.4,
+) -> str:
+    """Call the configured chat model and return plain assistant text."""
+    reply, _usage = chat_text_with_usage(messages, llm_config=llm_config, temperature=temperature)
+    return reply

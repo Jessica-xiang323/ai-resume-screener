@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Token } from "@astryxdesign/core/Token";
 
 export type TagTone =
   | "neutral"
@@ -17,10 +18,24 @@ interface TagProps {
   className?: string;
 }
 
+const COLOR_MAP = {
+  neutral: "default",
+  blue: "blue",
+  green: "green",
+  orange: "orange",
+  red: "red",
+  purple: "purple",
+  teal: "teal",
+  yellow: "yellow",
+} as const;
+
 export function Tag({ children, tone = "neutral", size = "sm", className = "" }: TagProps) {
   return (
-    <span className={`ui-tag ui-tag-${tone} ui-tag-${size}${className ? ` ${className}` : ""}`}>
-      {children}
-    </span>
+    <Token
+      label={typeof children === "string" || typeof children === "number" ? String(children) : ""}
+      color={COLOR_MAP[tone]}
+      size={size}
+      className={className || undefined}
+    />
   );
 }

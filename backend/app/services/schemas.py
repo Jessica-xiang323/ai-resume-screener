@@ -56,6 +56,7 @@ class JDParse(BaseModel):
     must_have: list[str] = Field(default_factory=list)
     core_requirements: list[str] = Field(default_factory=list)
     bonus: list[str] = Field(default_factory=list)
+    responsibilities: list[str] = Field(default_factory=list)
 
 
 class MatchResult(BaseModel):

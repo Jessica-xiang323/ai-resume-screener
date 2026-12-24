@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button, NumberField, Select, Tag, TextField, toast } from "../ui";
 import { IconCheck, IconSave } from "../components/Icons";
+import { useAuth } from "../context/AuthContext";
 import { useDirtyContext } from "../context/DirtyContext";
 import { usePageAnimations } from "../hooks/usePageAnimations";
 import {
@@ -134,6 +136,8 @@ export function SettingsPage() {
   const [pluginBusy, setPluginBusy] = useState<string | null>(null);
   const [flowUrl, setFlowUrl] = useState<string | null>(null);
   const [authPendingId, setAuthPendingId] = useState<string | null>(null);
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const applyConfig = useCallback((data: ConfigData) => {
     const cloned = cloneConfig(data);
@@ -656,6 +660,18 @@ export function SettingsPage() {
               </div>
             )}
             {pluginError && <div className="setting-error">{pluginError}</div>}
+          </section>
+
+          <section className="settings-card">
+            <div className="settings-card-head">
+              <h2>账号与安全</h2>
+              <p>当前账号 {user.email}。登录邮箱、密码与会话管理在个人中心完成。</p>
+            </div>
+            <div>
+              <Button variant="secondary" size="sm" onClick={() => navigate("/profile")}>
+                打开个人中心
+              </Button>
+            </div>
           </section>
         </div>
       )}

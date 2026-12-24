@@ -129,3 +129,31 @@ export function IconImport(props: IconProps) {
     </BaseIcon>
   );
 }
+
+export function IconChat(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M4.2 5.8h15.6v10.4h-8.1l-4.3 3.2v-3.2H4.2z" />
+      <path d="M8.4 10.8h.01M12 10.8h.01M15.6 10.8h.01" />
+    </BaseIcon>
+  );
+}
+
+export function IconUser(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <circle cx="12" cy="8.4" r="3.5" />
+      <path d="M5.2 20c.6-3.6 3.1-5.6 6.8-5.6s6.2 2 6.8 5.6" />
+    </BaseIcon>
+  );
+}
+
+export function IconSidebar(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+      <path d="M9.5 4.5v15" />
+      <path d="M6 9h1.2M6 12h1.2" />
+    </BaseIcon>
+  );
+}
