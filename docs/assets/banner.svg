@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="780" viewBox="0 0 1600 780" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1600" y2="780" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFF7E8"/>
+      <stop offset="0.48" stop-color="#FDEEF1"/>
+      <stop offset="1" stop-color="#EEF3FF"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1683F8"/>
+      <stop offset="1" stop-color="#0071E3"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="10" stdDeviation="18" flood-color="#1D1D1F" flood-opacity="0.10"/>
+    </filter>
+    <filter id="shadowSm" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#1D1D1F" flood-opacity="0.08"/>
+    </filter>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" stroke="#1D1D1F" stroke-opacity="0.035"/>
+    </pattern>
+  </defs>
+
+  <rect width="1600" height="780" fill="url(#bg)"/>
+  <rect width="1600" height="780" fill="url(#grid)"/>
+
+  <!-- top left: settings card -->
+  <g filter="url(#shadowSm)">
+    <rect x="120" y="86" width="360" height="192" rx="24" fill="#FFFFFF" stroke="#E5E5EA"/>
+    <text x="152" y="128" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="21" font-weight="650" fill="#1D1D1F">筛选标准</text>
+    <text x="152" y="178" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15" fill="#515154">匹配通过分</text>
+    <rect x="410" y="158" width="42" height="26" rx="7" fill="#F5F5F7" stroke="#D2D2D7"/>
+    <text x="431" y="176" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#1D1D1F">60</text>
+    <text x="152" y="226" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="15" fill="#515154">学历要求</text>
+    <rect x="330" y="206" width="122" height="28" rx="8" fill="#FFFFFF" stroke="#D2D2D7"/>
+    <text x="344" y="225" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" fill="#1D1D1F">本科及以上</text>
+    <path d="M432 218l4 4 4-4" stroke="#86868B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="152" y="248" width="296" height="2" rx="1" fill="#F0F0F3"/>
+  </g>
+
+  <!-- top middle: candidate card -->
+  <g filter="url(#shadowSm)">
+    <rect x="560" y="64" width="360" height="214" rx="24" fill="#FFFFFF" stroke="#E5E5EA"/>
+    <circle cx="614" cy="118" r="24" fill="#E8F1FF"/>
+    <text x="614" y="125" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="19" font-weight="650" fill="#0071E3">林</text>
+    <text x="654" y="112" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="19" font-weight="650" fill="#1D1D1F">林小满</text>
+    <text x="654" y="136" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" fill="#86868B">AI 产品经理实习生 · 匹配 86</text>
+    <rect x="588" y="170" width="94" height="26" rx="13" fill="#EAF7EF"/>
+    <text x="635" y="188" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" fill="#1D8338">建议通过</text>
+    <rect x="692" y="170" width="74" height="26" rx="13" fill="#E8F1FF"/>
+    <text x="729" y="188" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" fill="#0062C4">Python</text>
+    <rect x="776" y="170" width="64" height="26" rx="13" fill="#FFF3E2"/>
+    <text x="808" y="188" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" fill="#9A4F00">产品</text>
+    <rect x="588" y="216" width="304" height="6" rx="3" fill="#EEF2F7"/>
+    <rect x="588" y="216" width="252" height="6" rx="3" fill="url(#blue)"/>
+    <text x="588" y="246" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" fill="#86868B">证据化评分 · 维度加权 · 人工确认</text>
+  </g>
+
+  <!-- top right: code card -->
+  <g filter="url(#shadowSm)">
+    <rect x="996" y="94" width="450" height="182" rx="24" fill="#FFFFFF" stroke="#E5E5EA"/>
+    <rect x="996" y="94" width="450" height="44" rx="24" fill="#F7F8FA"/>
+    <rect x="996" y="118" width="450" height="20" fill="#F7F8FA"/>
+    <circle cx="1028" cy="116" r="5" fill="#FF605C"/>
+    <circle cx="1046" cy="116" r="5" fill="#FFBD44"/>
+    <circle cx="1064" cy="116" r="5" fill="#00CA4E"/>
+    <text x="1032" y="166" font-family="'SF Mono', Menlo, monospace" font-size="13" fill="#0071E3">POST /api/chat</text>
+    <text x="1032" y="194" font-family="'SF Mono', Menlo, monospace" font-size="13" fill="#515154">{ conversation_id, model, effort }</text>
+    <text x="1032" y="222" font-family="'SF Mono', Menlo, monospace" font-size="13" fill="#1D8338">→ { reply, usage, thought_seconds }</text>
+    <text x="1032" y="252" font-family="'SF Mono', Menlo, monospace" font-size="12" fill="#86868B">Argon2id · JWT Cookie · 邀请码注册 · 限流</text>
+  </g>
+
+  <!-- center brand -->
+  <g>
+    <rect x="755" y="286" width="90" height="90" rx="24" fill="#FFFFFF" stroke="#E5E5EA" filter="url(#shadowSm)"/>
+    <rect x="781" y="310" width="12" height="42" rx="6" fill="#0071E3"/>
+    <rect x="807" y="310" width="12" height="42" rx="6" fill="#FF9500"/>
+    <circle cx="803" cy="331" r="6" fill="#FFFFFF"/>
+    <text x="800" y="432" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="58" font-weight="700" letter-spacing="-2" fill="#1D1D1F">AI 简历初筛工作台</text>
+    <text x="800" y="476" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="21" fill="#515154">配置驱动的个人 HR 初筛工作台</text>
+    <text x="800" y="510" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="17" fill="#86868B">导入 · 岗位需求 · 筛选 · 审核 · 飞书 / ATS 同步 · AI 助手</text>
+  </g>
+
+  <!-- bottom left: profile card -->
+  <g filter="url(#shadowSm)">
+    <rect x="140" y="556" width="420" height="178" rx="24" fill="#FFFFFF" stroke="#E5E5EA"/>
+    <circle cx="216" cy="624" r="34" fill="#E8F1FF"/>
+    <text x="216" y="633" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="26" font-weight="650" fill="#0071E3">林</text>
+    <text x="270" y="614" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="19" font-weight="650" fill="#1D1D1F">个人中心</text>
+    <text x="270" y="638" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" fill="#86868B">头像上传 · 显示名称 · 邀请码</text>
+    <rect x="176" y="678" width="76" height="36" rx="10" fill="#F7F8FA"/>
+    <text x="214" y="701" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#1D1D1F">候选人</text>
+    <rect x="260" y="678" width="76" height="36" rx="10" fill="#F7F8FA"/>
+    <text x="298" y="701" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" font-weight="600" fill="#1D1D1F">岗位</text>
+    <rect x="344" y="678" width="76" height="36" rx="10" fill="#F7F8FA"/>
+    <text x="382" y="701" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" font-weight="600" fill="#1D1D1F">待审核</text>
+    <rect x="428" y="678" width="96" height="36" rx="10" fill="#F7F8FA"/>
+    <text x="476" y="701" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="13" font-weight="600" fill="#1D1D1F">人才池</text>
+  </g>
+
+  <!-- bottom middle: assistant prompt -->
+  <g filter="url(#shadow)">
+    <rect x="640" y="590" width="460" height="118" rx="28" fill="#FFFFFF" stroke="#DCE6F5"/>
+    <text x="682" y="640" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="17" fill="#86868B">询问 JD 拆解、筛选标准、面试问题…</text>
+    <circle cx="686" cy="672" r="15" fill="#F2F3F5"/>
+    <path d="M686 665v14M679 672h14" stroke="#515154" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="714" y="677" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="14" fill="#1D1D1F">GLM-5.3 Flash</text>
+    <text x="832" y="677" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="14" fill="#1D1D1F">最高</text>
+    <circle cx="1034" cy="672" r="17" fill="url(#blue)"/>
+    <path d="M1034 680v-15M1028 671l6-6 6 6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="682" y="688" width="376" height="6" rx="3" fill="url(#blue)" fill-opacity="0.16"/>
+  </g>
+
+  <!-- bottom right: stats / heatmap -->
+  <g filter="url(#shadowSm)">
+    <rect x="1140" y="556" width="340" height="178" rx="24" fill="#FFFFFF" stroke="#E5E5EA"/>
+    <text x="1172" y="596" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="16" font-weight="650" fill="#1D1D1F">筛选活动</text>
+    <text x="1448" y="596" text-anchor="end" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif" font-size="12" fill="#86868B">每天 · 每周 · 累计</text>
+    <g transform="translate(1172 614)">
+      <rect x="0" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="17" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="34" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="51" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="68" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="85" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="102" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="119" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="136" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="153" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="170" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="187" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="204" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="221" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="238" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="255" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="272" y="0" width="12" height="12" rx="3" fill="#EDEFF3"/>
+      <rect x="0" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="17" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="34" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="51" y="17" width="12" height="12" rx="3" fill="#C9DCFA"/><rect x="68" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="85" y="17" width="12" height="12" rx="3" fill="#8FB9FA"/><rect x="102" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="119" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="136" y="17" width="12" height="12" rx="3" fill="#C9DCFA"/><rect x="153" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="170" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="187" y="17" width="12" height="12" rx="3" fill="#4F95F5"/><rect x="204" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="221" y="17" width="12" height="12" rx="3" fill="#8FB9FA"/><rect x="238" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="255" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="272" y="17" width="12" height="12" rx="3" fill="#EDEFF3"/>
+      <rect x="0" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="17" y="34" width="12" height="12" rx="3" fill="#C9DCFA"/><rect x="34" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="51" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="68" y="34" width="12" height="12" rx="3" fill="#4F95F5"/><rect x="85" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="102" y="34" width="12" height="12" rx="3" fill="#0071E3"/><rect x="119" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="136" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="153" y="34" width="12" height="12" rx="3" fill="#8FB9FA"/><rect x="170" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="187" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="204" y="34" width="12" height="12" rx="3" fill="#4F95F5"/><rect x="221" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="238" y="34" width="12" height="12" rx="3" fill="#4F95F5"/><rect x="255" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="272" y="34" width="12" height="12" rx="3" fill="#EDEFF3"/>
+      <rect x="0" y="51" width="12" height="12" rx="3" fill="#C9DCFA"/><rect x="17" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="34" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="51" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="68" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="85" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="102" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="119" y="51" width="12" height="12" rx="3" fill="#4F95F5"/><rect x="136" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="153" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="170" y="51" width="12" height="12" rx="3" fill="#8FB9FA"/><rect x="187" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="204" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="221" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="238" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="255" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/><rect x="272" y="51" width="12" height="12" rx="3" fill="#EDEFF3"/>
+    </g>
+  </g>
+</svg>
