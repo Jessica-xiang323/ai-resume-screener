@@ -13,7 +13,7 @@
 ## 2. 常用命令
 
 ```bash
-# 后端测试（当前 43 passed）
+# 后端测试（当前 46 passed）
 cd backend && .venv/bin/pytest -q
 
 # 启动后端
@@ -49,11 +49,12 @@ cd frontend && npm install
 9. **前端 UI 统一使用 Astryx（`@astryxdesign/core`）**：业务表单/控件优先走 `src/ui` 封装并保持旧 API 稳定；登录门（`AuthGate`）、个人中心（`ProfilePage`）、AI 助手（`ChatPage`）直接组合 Astryx 组件。AI 助手的输入栏 / 上下文仪表 / 思考态使用 vendored React Bits 组件（`src/components/react-bits/`），仅这些组件允许使用 Tailwind utilities；禁止在其他页面混用 Tailwind 或引入其他 UI 库。
 10. **主题与样式**：视觉 token 改 `src/themes/apple/appleTheme.ts` 并 `astryx theme build`；不要用 `:root` 覆盖 Astryx token；样式只有 `src/styles/app.css` 与 `workspace.css` 两份；改样式前先搜已有类，删除死 CSS。
 11. **下拉菜单保持浮层**：`Select` 使用 Astryx Selector / MultiSelector（Portal + fixed），不要改回 absolute。
-12. **Prompt 集中在 `backend/app/prompts/*.md`**：不新增内联长 prompt；改模板同步 `docs/PROMPTS.md`。
+12. **Prompt 集中在 `backend/app/prompts/*.md`**：不新增内联长 prompt；改模板同步 `docs/guides/prompts.md`。
 13. **Moka / 北森走官方远程 MCP + OAuth + 幂等同步**：实现位于 `app/services/mcp_oauth.py`、`mcp_sync.py` 与 `app/plugins/{moka,beisen}/`；按 `source + external_id` 幂等。
 14. **登录必须真实可用**：使用 `fastapi-users` 15 + SQLAlchemy 适配器（`app/core/auth.py` 提供 UserManager、Cookie JWT 后端、`/api/users/me`）；除 `/api/health`、`/api/auth/*` 外所有 `/api/*` 路由必须要求登录；不得用假登录、明文密码或绕过鉴权。前端请求需 `credentials: "include"`。
 15. **注册必须凭邀请码**：`/api/auth/register` 只能通过有效邀请码创建普通账号，邀请码只存 SHA-256 哈希、原子扣减次数、支持过期与撤销；`/api/invites` 仅超级管理员可管理。禁止开放无邀请码的公开注册。
 16. **滥用防护不可移除**：`SecurityMiddleware` 对登录/注册/初始化/创建邀请码限流，并拒绝超限请求体（JSON 512KB、上传 60MB）；不要把限流或大小校验改成空实现。管理员由 `.env` 的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 仅首次创建，绝不提交 `.env`。
+17. **文档即代码**：行为变化同步更新拥有该行为的 `docs/` 记录与组件同名 `.doc.mjs`；新文档必须有 front matter（`kind/id/status/owner/verified_by`）、使用现在时、只链接不复制规则；改后运行 `cd backend && .venv/bin/pytest tests/test_docs.py -q`。
 
 ## 4. 后端地图
 
@@ -125,13 +126,13 @@ cd frontend && npm install
 
 1. `backend/app/core/config.py`：`PROVIDER_ENV_KEYS` 添加厂商与环境变量；`Settings` 添加字段。
 2. `frontend/src/lib/providers.ts`：名称、描述、Base URL、CDN 图标、模型列表。
-3. 更新 `.env.example`、`docs/INTEGRATIONS.md`、`README.md` 与测试。
+3. 更新 `.env.example`、`docs/guides/integrations.md`、`README.md` 与测试。
 
 ### 新增 / 替换 UI 组件
 
 1. `npx astryx component <Name>` 查文档；在 `src/ui` 内封装并保持导出 API 兼容。
 2. 若组件带布局容器类，沿用现有类名或同步更新 `workspace.css`。
-3. 更新 `frontend/src/ui/README.md` 与 `docs/DESIGN_SYSTEM.md`；运行 typecheck + build + 浏览器核对。
+3. 更新 `frontend/src/ui/README.md` 与 `docs/design/README.md`；运行 typecheck + build + 浏览器核对。
 
 ## 7. 提交前检查清单
 
@@ -145,11 +146,15 @@ cd frontend && npm install
 
 ## 8. 文档索引
 
-- [README.md](README.md) — 产品总览、快速开始、技术栈
-- [docs/README.md](docs/README.md) — 文档地图与阅读顺序
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 后端架构、数据模型、API、流程
-- [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) — Astryx 接入、token、组件契约
-- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md) — 飞书、Moka / 北森、模型厂商
-- [docs/PROMPTS.md](docs/PROMPTS.md) — Prompt 模板
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 开发命令与验证记录
-- [frontend/src/ui/README.md](frontend/src/ui/README.md) — UI 组件文档
+文档按 Astryx 知识组织法分为 `architecture/`、`design/`、`families/`、`specs/`、`guides/`；每篇有 front matter，链接由 `backend/tests/test_docs.py` 校验。
+
+- [README.md](README.md) — 产品总览、快速开始、技术栈、文档入口
+- [docs/README.md](docs/README.md) — 知识地图、放置规则、权威与写法
+- [docs/architecture/README.md](docs/architecture/README.md) — 后端、安全、助手、前端架构与不变量
+- [docs/design/README.md](docs/design/README.md) — 视觉语言、状态、动效、无障碍
+- [docs/families/README.md](docs/families/README.md) — 动作与输入、助手与个人中心组件族契约
+- [docs/specs/README.md](docs/specs/README.md) — ADR：Astryx、账号安全、助手工作区、个人中心
+- [docs/guides/development.md](docs/guides/development.md) — 开发命令与验证记录
+- [docs/guides/integrations.md](docs/guides/integrations.md) — 飞书、Moka / 北森、模型厂商
+- [docs/guides/prompts.md](docs/guides/prompts.md) — Prompt 模板与设计依据
+- 组件文档：[frontend/src/ui/README.md](frontend/src/ui/README.md) · `frontend/src/ui/*.doc.mjs` · [frontend/src/components/react-bits/README.md](frontend/src/components/react-bits/README.md)

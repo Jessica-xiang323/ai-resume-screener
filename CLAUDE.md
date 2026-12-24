@@ -14,7 +14,7 @@
 ## 命令
 
 ```bash
-cd backend && .venv/bin/pytest -q          # 43 passed
+cd backend && .venv/bin/pytest -q          # 46 passed
 cd backend && .venv/bin/uvicorn app.main:app --reload --port 8000
 cd frontend && npm run typecheck && npm run build
 cd frontend && npm run dev
@@ -29,7 +29,7 @@ cd frontend && npx astryx theme build src/themes/apple/appleTheme.ts
 2. **API Key / OAuth token 不回显、不明文落盘**：`app/core/credentials.py`（Fernet，`backend/data/llm_credentials.json` 0600）；接口只返回布尔 / 连接状态；不打印日志。
 3. **飞书 token 由 lark-cli 钥匙串管理**；不自行持久化。新能力走 `backend/app/plugins/feishu/` 与 `/api/plugins`，保留旧 `/api/feishu/*` 兼容。
 4. **Moka / 北森走官方 MCP OAuth + 同步**：令牌加密保存、不返回明文；`sync` 按 `source + external_id` 幂等。
-5. **Prompt 集中在 `backend/app/prompts/`**：改模板同步 `docs/PROMPTS.md`。
+5. **Prompt 集中在 `backend/app/prompts/`**：改模板同步 `docs/guides/prompts.md`。
 6. **简历导入默认不用 AI**：本地规则解析；图片 / 扫描版 PDF 用本地 tesseract OCR；仅显式传 `chat_fn` 才调用模型。
 7. **内部备注不进入同步 payload**。
 8. **UI 统一使用 Astryx**：业务控件走 `src/ui`；登录门、个人中心、AI 助手使用 Astryx 组件；仅 `src/components/react-bits/` 的 PromptBar / ContextMeter / ThoughtLine 可使用 Tailwind utilities，不要在其他页面混用或新增其他 UI 库。
@@ -51,7 +51,7 @@ cd frontend && npx astryx theme build src/themes/apple/appleTheme.ts
 - 岗位与业务方需求在 `JobEditorDrawer.tsx`：结构化字段存 `JobRequirement.structured_json`，未知 keys 用 `otherStructured` 保留。
 - 设置页 `SettingsPage.tsx`：筛选标准、人才池、模型厂商卡片、API Key 输入 / 保存 / 清除 / 测试连接、插件卡片。
 - 后端 `GET /api/config` 返回 `llm.provider`、`llm.api_keys`、`api_key_configured`。
-- 测试：后端 pytest 43 passed；前端无单测框架，至少 `typecheck` + `build`，涉及界面时浏览器核对。
+- 测试：后端 pytest 46 passed；前端无单测框架，至少 `typecheck` + `build`，涉及界面时浏览器核对。
 - 文档：见 [docs/README.md](docs/README.md)。
 
 ## 修改流程
